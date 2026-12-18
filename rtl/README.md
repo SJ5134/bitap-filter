@@ -10,6 +10,7 @@ HLS lane inside the kernel as an RTL blackbox (step 4).
 | `bitap_array.sv` | 8 PEs in a chain, plus the hit test of the last level: one result per token, 9 cycles after it enters |
 | `bitap_lane.sv` | The array, `i`/`last` carried alongside it, a 16-entry output FIFO and the credit count; HLS FIFO ports |
 | `bitap_lane_rtl.v` | A Verilog-2001 wrapper with the same ports: the top of the HLS blackbox (`hls/lane_rtl/`) |
+| `bitap_mmqueue.v` | The board top (step 4): a Bitap kernel behind memory-mapped command and response queues, adapted from the course's `hist_mmqueue.v`; the kernel's module name is the define `BITAP_KERNEL` (`board/bitap/`, `plans/step4_status.md`) |
 
 ## Where it comes from
 
