@@ -1,0 +1,55 @@
+{
+    "c_function_name": "bitap_lane_rtl",
+    "rtl_top_module_name": "bitap_lane_rtl",
+    "c_files": [
+        {"c_file": "bitap_lane_rtl.cpp", "cflag": ""}
+    ],
+    "rtl_files": [
+        "../../rtl/bitap_pkg.sv",
+        "../../rtl/bitap_pe.sv",
+        "../../rtl/bitap_array.sv",
+        "../../rtl/bitap_lane.sv",
+        "../../rtl/bitap_lane_rtl.v"
+    ],
+    "c_parameters": [
+        {
+            "c_name": "tok",
+            "c_port_direction": "in",
+            "rtl_ports": {
+                "FIFO_empty_flag": "tok_empty_n",
+                "FIFO_data_read_in": "tok_dout",
+                "FIFO_read_enable": "tok_read"
+            }
+        },
+        {
+            "c_name": "hit",
+            "c_port_direction": "out",
+            "rtl_ports": {
+                "FIFO_full_flag": "hit_full_n",
+                "FIFO_data_write_out": "hit_din",
+                "FIFO_write_enable": "hit_write"
+            }
+        }
+    ],
+    "rtl_common_signal": {
+        "module_clock": "ap_clk",
+        "module_reset": "ap_rst",
+        "module_clock_enable": "ap_ce",
+        "ap_ctrl_chain_protocol_idle": "",
+        "ap_ctrl_chain_protocol_start": "",
+        "ap_ctrl_chain_protocol_ready": "",
+        "ap_ctrl_chain_protocol_done": "",
+        "ap_ctrl_chain_protocol_continue": ""
+    },
+    "rtl_performance": {
+        "latency": "11",
+        "II": "1"
+    },
+    "rtl_resource_usage": {
+        "FF": "3047",
+        "LUT": "1272",
+        "BRAM": "0",
+        "URAM": "0",
+        "DSP": "0"
+    }
+}
