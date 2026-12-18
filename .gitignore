@@ -1,6 +1,7 @@
 # Everything a build or simulation writes: vectors from the interim generator, xsim runs, HLS and
 # Vivado projects, out-of-context runs, the board overlay build.
 build/
+.vscode/
 __pycache__/
 *.pyc
 .Xil/
