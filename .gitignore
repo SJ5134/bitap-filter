@@ -1,0 +1,15 @@
+# Everything a build or simulation writes: vectors from the interim generator, xsim runs, HLS and
+# Vivado projects, out-of-context runs, the board overlay build.
+build/
+__pycache__/
+*.pyc
+.Xil/
+*.jou
+*.log
+*.str
+xsim.dir/
+*.wdb
+*.pb
+.ipynb_checkpoints/
+# Waveflow's event log (written by its toolchain wrappers)
+.waveflow/
