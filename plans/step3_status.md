@@ -13,7 +13,7 @@ As of Sat 12/19, 16:15. Kernel top **`bitap_kernel`**, in `hls/kernel/`; build a
 | Mask Generator and Step Sequencer (one token per cycle) | `hls/kernel/bitap_lane_tasks.h` | one 256-bit shifter for all four masks; the sequencer loops over all of a lane's pairs in a batch, so it keeps one token per cycle across pair boundaries |
 | Match Tracker (golden rule + level-m rule) | `hls/kernel/bitap_lane_tasks.h` | |
 | The HLS lane, same ports as the RTL lane | `hls/kernel/bitap_lane_hls.cpp` | `void bitap_lane_hls(hls::stream<ap_uint<147>>&, hls::stream<ap_uint<12>>&)`, the `hls::task` body itself; all 8 levels in one cycle (option (a)) |
-| `LANE_RTL` switch | `hls/kernel/bitap_kernel.cpp`, `hls/run.tcl` | swaps the function each lane task runs to `bitap_lane_rtl` and adds `hls/lane_rtl/bitap_lane_rtl.json` as a blackbox. Exactly the form `hls/lane_rtl/README.md` asks for |
+| `LANE_RTL` switch | `hls/kernel/bitap_kernel.cpp`, `hls/run.tcl` | swaps the function lane task `l` runs to `bitap_lane_rtl<l>` and adds that lane's copy of `hls/lane_rtl/bitap_lane_rtl.json` as a blackbox (one per lane since step 4: Vitis cannot synthesize a cloned blackbox; `hls/lane_rtl/README.md`, rule 6) |
 | L lanes | `BITAP_L` (1..4, default 4) | |
 | Movers | Waveflow's framed movers, as in `hist_pipeline` | the descriptor rides in front of the data, so batches overlap |
 | XSI testbench | `board/bitap/tb_xsi_bitap_kernel.cpp` and `tb_xsi_bitap_mmqueue.cpp`, through `mm_build.py` | Srijan's, already adapted from the course's XSI testbenches, and generic in the top name; reused unchanged |
@@ -55,5 +55,6 @@ python hls/timing_sim.py hls_L4 rtl_L4                               # eval/timi
    the top built arrays of `hls::stream`. Every per-lane FIFO is now a separately named variable,
    expanded for lanes 0..L-1 by `LANES(X)`, as `hist_pipeline` declares its FIFOs.
 2. Synthesis and XSI: **pass**; `eval/timing_sim.md` written.
-3. Still open: record the kernel's post-synthesis LUT/FF/fmax and each loop's II
-   (`build/hls/hls_L4/results/summary.json`); the RTL-lane variant (`--lane rtl`, step 4).
+3. Done in step 4 (12-19): the RTL-lane variant (`--lane rtl`) passes the same csim, synthesis
+   and XSI (`plans/step4_status.md`). Each loop's II and the kernel's HLS and post-route
+   LUT/FF/fmax, for both lanes, are in `eval/kernel_ooc.md` (every loop at II = 1).

@@ -76,9 +76,15 @@ typedef BITAP_FIFO(word_t, 4) res_fifo_t;     // Match Tracker -> Collector: one
 
 // The lanes. LANE_RTL picks which one each lane task runs; the RTL lane is a Vitis RTL blackbox
 // (hls/lane_rtl/), whose C body (bitap_lane_rtl.cpp) C simulation runs. Vitis refuses the blackbox
-// if a task function calls it, so the lane function is the hls::task body itself.
+// if a task function calls it, so the lane function is the hls::task body itself. The kernel gives
+// each lane its own blackbox, bitap_lane_rtl0..3 (bitap_kernel.cpp); tb_lane_tasks.cpp runs the
+// C model under its plain name.
 void bitap_lane_hls(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
 void bitap_lane_rtl(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
+void bitap_lane_rtl0(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
+void bitap_lane_rtl1(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
+void bitap_lane_rtl2(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
+void bitap_lane_rtl3(hls::stream<tok_t>& tok, hls::stream<hit_t>& hit);
 
 void bitap_kernel(hls::stream<word_t>& s_cmd, const word_t* m_rd, word_t* m_wr,
                   hls::stream<word_t>& s_done);

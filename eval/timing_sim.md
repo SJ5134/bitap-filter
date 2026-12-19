@@ -8,3 +8,7 @@ Made by `hls/timing_sim.py` from `board/bitap/mm_build.py`'s memory-mapped runs 
 | hls_L4 | 64 | 7 | 34,020 | 17.0 | 16 | 5.88 | yes |
 | hls_L4 | 128 | 0 | 64,025 | 32.0 | 32 | 3.12 | yes |
 | hls_L4 | 128 | 7 | 64,005 | 32.0 | 32 | 3.12 | yes |
+| rtl_L4 | 64 | 0 | 34,135 | 17.1 | 16 | 5.86 | yes |
+| rtl_L4 | 64 | 7 | 34,020 | 17.0 | 16 | 5.88 | yes |
+| rtl_L4 | 128 | 0 | 64,025 | 32.0 | 32 | 3.12 | yes |
+| rtl_L4 | 128 | 7 | 64,005 | 32.0 | 32 | 3.12 | yes |
