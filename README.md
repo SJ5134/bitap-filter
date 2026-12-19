@@ -11,18 +11,24 @@ than K edits are rejected before the expensive alignment step. The target is the
 - **Done:**
   - the golden model with its edlib test, the vector sets, the message schema and
     `docs/interfaces.md` (step 1, [plans/step1_status.md](plans/step1_status.md));
-  - the RTL systolic lane, verified in xsim and implemented on the K26 (step 2);
+  - the RTL systolic lane, verified in xsim on step 1's vectors and implemented on the K26
+    (step 2, [plans/step2_status.md](plans/step2_status.md));
   - the RTL lane proven as a Vitis HLS blackbox under csim, synthesis and XSI;
   - the four-lane HLS kernel `bitap_kernel` with the HLS lane and the `LANE_RTL` switch, through
     Vitis csim, synthesis and XSI on the corner set and 10k pairs: 17.1 cycles per pair at
     n = 64 and 32.0 at n = 128 (step 3, [plans/step3_status.md](plans/step3_status.md));
+  - the same kernel with the **RTL lane** in all four lanes (`LANE_RTL`), through the same csim,
+    synthesis and XSI, at the same cycles per pair (step 4,
+    [plans/step4_status.md](plans/step4_status.md));
+  - both kernels implemented out of context on the K26 at 100 MHz: 23,999 LUTs (20.5%) with the
+    RTL lane, 29,587 (25.3%) with the HLS lane ([eval/kernel_ooc.md](eval/kernel_ooc.md));
   - the whole board path built and checked in simulation: memory-mapped top, block design,
-    bitstream and host code. It runs a stand-in kernel with the final external interface
-    (step 4).
+    bitstream and host code. The bitstream so far holds a stand-in kernel with the final external
+    interface (step 4).
 - **Not yet done:**
-  - the kernel with the RTL lane (`LANE_RTL`) under XSI (step 4);
-  - runs on the board;
-  - the lane comparison and `results.md` (step 5).
+  - the bitstream with the real kernel, and runs on the board, including the A53 baseline
+    (step 4);
+  - the lane comparison write-up and `results.md` (step 5).
 
 Each section below says which parts are built and which are still planned.
 
@@ -30,8 +36,9 @@ Each section below says which parts are built and which are still planned.
 1. This page.
 2. [plans/initial_plan.md](plans/initial_plan.md): the IP definition, the full architecture and
    the interface tables.
-3. [rtl/README.md](rtl/README.md): the RTL lane.
-4. [board/bringup/README.md](board/bringup/README.md): the kernel that runs today.
+3. [docs/interfaces.md](docs/interfaces.md): every interface and message, as agreed.
+4. [rtl/README.md](rtl/README.md) and [hls/lane_rtl/README.md](hls/lane_rtl/README.md): the RTL
+   lane, and how it enters the kernel.
 
 ## Contents
 
@@ -89,14 +96,13 @@ for shared memory. The data stays in DDR. Only short messages travel on the stre
 
 | Port | Type | Carries | In the code |
 |---|---|---|---|
-| `s_cmd` | AXI4-Stream, 32-bit | one `BitapCmd` per batch | [bitap_bringup.cpp:136](board/bringup/bitap_bringup.cpp#L136) |
-| `m_axi_gmem0` | AXI4 master, bursts, `offset=off` | reads the batch's 64-byte pair records | [bitap_bringup.cpp:137](board/bringup/bitap_bringup.cpp#L137) |
-| `m_axi_gmem1` | AXI4 master, bursts, `offset=off` | writes one 32-bit result word per pair | [bitap_bringup.cpp:139](board/bringup/bitap_bringup.cpp#L139) |
-| `s_done` | AXI4-Stream, 32-bit | one `BitapResp` per batch, sent after memory has acknowledged the batch's last result word | [bitap_bringup.cpp:141](board/bringup/bitap_bringup.cpp#L141) |
-| control | `ap_ctrl_none` | none: the kernel waits on `s_cmd`, and several commands can be queued | [bitap_bringup.cpp:142](board/bringup/bitap_bringup.cpp#L142) |
+| `s_cmd` | AXI4-Stream, 32-bit | one `BitapCmd` per batch | [bitap_kernel.cpp:61](hls/kernel/bitap_kernel.cpp#L61) |
+| `m_axi_gmem0` | AXI4 master, bursts, `offset=off` | reads the batch's 64-byte pair records | [bitap_kernel.cpp:62](hls/kernel/bitap_kernel.cpp#L62) |
+| `m_axi_gmem1` | AXI4 master, bursts, `offset=off` | writes one 32-bit result word per pair | [bitap_kernel.cpp:64](hls/kernel/bitap_kernel.cpp#L64) |
+| `s_done` | AXI4-Stream, 32-bit | one `BitapResp` per batch, sent after memory has acknowledged the batch's last result word | [bitap_kernel.cpp:66](hls/kernel/bitap_kernel.cpp#L66) |
+| control | `ap_ctrl_none` | none: the kernel waits on `s_cmd`, and several commands can be queued | [bitap_kernel.cpp:67](hls/kernel/bitap_kernel.cpp#L67) |
 
-The links point to the bring-up kernel, which has the final external interface (section 3.3).
-Step 3's kernel keeps the same ports.
+The bring-up kernel (section 3.4) has the same ports, so the board files take either kernel.
 
 **On the board**, [rtl/bitap_mmqueue.v](rtl/bitap_mmqueue.v) wraps the kernel. It puts Waveflow's
 memory-mapped queues in front of `s_cmd` and `s_done` (adapted from the course's
@@ -116,11 +122,13 @@ command's word offset is the physical address ÷ 4.
 
 ### 2.2 Messages
 
-These are declared as Waveflow schemas in
+These are declared as Waveflow schemas in [schema/bitap_schema.py](schema/bitap_schema.py) (step 1),
+which generates the kernel's C++ headers, and agreed in [docs/interfaces.md](docs/interfaces.md).
+The board files keep their own copies:
 [board/bringup/bitap_schema_bringup.py](board/bringup/bitap_schema_bringup.py) and, without
-Waveflow, in [board/bitap_jobs.py](board/bitap_jobs.py). Both are provisional copies of step 1's
-`schema/bitap_schema.py`. [bringup_build.py](board/bringup/bringup_build.py) checks that they
-serialize to the same words.
+Waveflow, [board/bitap_jobs.py](board/bitap_jobs.py). [hls/bitap_build.py](hls/bitap_build.py)
+(`gen_include`), `pytest model/` and [bringup_build.py](board/bringup/bringup_build.py) check that
+they all serialize to the same words.
 
 | Message | Fields (bits) | On the wire |
 |---|---|---|
@@ -216,8 +224,9 @@ A compile-time switch, `LANE_RTL`, selects one:
 |---|---|---|
 | Structure | all `K+1` levels in one cycle per base: `R[d]` waits on `R[d−1]` in the same cycle | 8 PEs in a chain. PE `d` computes level `d`, one cycle behind PE `d−1`, and forwards `R[d]` and `oldR[d]` to PE `d+1` through registers |
 | Critical path | about `K+1` LUT levels | one LUT level per PE |
-| Throughput | 1 base per cycle (if timing closes) | 1 base per cycle for any `K` |
-| Code | `STEP` loop in [bitap_bringup.cpp:61-85](board/bringup/bitap_bringup.cpp#L61-L85) (the bring-up kernel's form); step 3's `bitap_lane_hls` | [bitap_pe.sv:89-96](rtl/bitap_pe.sv#L89-L96) (the recurrence), [bitap_array.sv](rtl/bitap_array.sv), [bitap_lane.sv](rtl/bitap_lane.sv) |
+| Throughput | 1 base per cycle: `TOKENS` reaches II = 1, and the kernel closes 100 MHz (section 6.2) | 1 base per cycle for any `K` |
+| Code | `TOKENS` loop in [bitap_lane_hls.cpp:19-61](hls/kernel/bitap_lane_hls.cpp#L19-L61) | [bitap_pe.sv:89-96](rtl/bitap_pe.sv#L89-L96) (the recurrence), [bitap_array.sv](rtl/bitap_array.sv), [bitap_lane.sv](rtl/bitap_lane.sv) |
+| In the kernel | `hls_L4`: 4 lanes, through csim, synthesis and XSI | `rtl_L4`: 4 lanes, through csim, synthesis and XSI (step 4) |
 
 The RTL lane comes from the GenASM-N16 systolic array (commit `ab84cfa`), cut down to 128-bit
 vectors, 8 PEs and a single pass, with a hit test on every token
@@ -227,12 +236,42 @@ room for every token in flight
 ([bitap_lane.sv:63-67](rtl/bitap_lane.sv#L63-L67)). The lane enters the kernel as a Vitis HLS RTL
 blackbox: [hls/lane_rtl/bitap_lane_rtl.json](hls/lane_rtl/bitap_lane_rtl.json), with
 latency 11 and II 1. [hls/lane_rtl/README.md](hls/lane_rtl/README.md) records the rules the
-blackbox must follow. The most important one: the blackbox must be the `hls::task` body itself,
-because Vitis 2026.1 refuses it when a task function calls it.
+blackbox must follow. Two of them shape the kernel:
+- **The blackbox must be the `hls::task` body itself**, because Vitis 2026.1 refuses it when a task
+  function calls it. So both lanes have the same two-stream signature, and `LANE_RTL` changes the
+  function each lane task runs ([bitap_kernel.cpp:34-38](hls/kernel/bitap_kernel.cpp#L34-L38),
+  [line 54](hls/kernel/bitap_kernel.cpp#L54)).
+- **Each lane needs its own blackbox**, `bitap_lane_rtl0..3`. Vitis clones a function that
+  several tasks run, and C synthesis segfaults on a cloned blackbox. `hls/bitap_build.py` writes
+  the four copies from the one description
+  ([gen_lane_copies](hls/bitap_build.py)), and [hls/run.tcl](hls/run.tcl) adds one per lane.
 
-### 3.3 What is built today
+### 3.3 Inside each task: pipelining, unrolling, partitioning
 
-Two designs exercise these pieces before step 3's kernel exists:
+The kernel top is a task region. Each `hls::task` is a process, and each FIFO is an `hls::stream`
+with an explicit depth ([bitap_kernel.cpp:70-82](hls/kernel/bitap_kernel.cpp#L70-L82); depths in
+[bitap_types.h:52-60](hls/kernel/bitap_types.h#L52-L60)). Vitis synthesizes it as one dataflow
+region of 22 processes for `L = 4` ("Applying dataflow to function 'bitap_kernel' … 22 process
+function(s)", in `build/hls/<variant>/synth.log`). Inside the tasks:
+
+| Task | Directive | Where | What it buys |
+|---|---|---|---|
+| Pair Dispatcher | `PIPELINE II=1` on `WORDS` | [bitap_job.h:73](hls/kernel/bitap_job.h#L73) | one record word per cycle: a pair every 16 cycles, the memory-side bound |
+| Mask Generator | `PIPELINE II=1` on `PAIRS`; `UNROLL` on `REV`, `BITS` and the four-way compare | [bitap_lane_tasks.h:50](hls/kernel/bitap_lane_tasks.h#L50); [lines 24, 31, 35](hls/kernel/bitap_lane_tasks.h#L24-L35) | all four 128-bit masks of a read in one cycle, from one 256-bit shifter |
+| Step Sequencer | `PIPELINE II=1` on `STEPS`; `ARRAY_PARTITION complete` on `base[128]`; `UNROLL` on the unpack | [bitap_lane_tasks.h:75](hls/kernel/bitap_lane_tasks.h#L75), [71](hls/kernel/bitap_lane_tasks.h#L71), [81](hls/kernel/bitap_lane_tasks.h#L81) | one token per cycle, also across pair boundaries; every reference base in its own register, so `base[i]` is a multiplexer, not a memory port |
+| HLS lane | `PIPELINE II=1` on `TOKENS`; `ARRAY_PARTITION complete` on `R`, `old`, `nr`; `UNROLL` on the level loops | [bitap_lane_hls.cpp:21](hls/kernel/bitap_lane_hls.cpp#L21); [17, 31-32](hls/kernel/bitap_lane_hls.cpp#L17-L32); [34-52](hls/kernel/bitap_lane_hls.cpp#L34-L52) | all eight levels and the hit test in the same cycle: one base per cycle |
+| RTL lane | none (RTL) | [bitap_lane.sv](rtl/bitap_lane.sv) | one token per cycle by construction; the blackbox declares latency 11, II 1 |
+| Match Tracker | `PIPELINE II=1` on `HITS` | [bitap_lane_tasks.h:112](hls/kernel/bitap_lane_tasks.h#L112) | one hit word per cycle |
+| Result Collector | `PIPELINE II=1` on `RESULTS` | [bitap_job.h:107](hls/kernel/bitap_job.h#L107) | one result word per cycle |
+| Read / write mover | Waveflow's framed movers (`A2S`, `RELAY`, `S2A`, `BUFF`, `ECHO`) | generated into `build/hls/include/` | AXI4 bursts, one word per cycle |
+
+Every loop reaches II = 1 in both kernels ([eval/kernel_ooc.md](eval/kernel_ooc.md), "Loops").
+That sets the throughput: each lane takes `n` cycles per pair, four lanes together `n`/4, and the
+Dispatcher 16 cycles per pair, so the kernel needs max(`n`/4, 16) cycles per pair (section 4).
+
+### 3.4 Earlier designs
+
+Two smaller designs tested pieces of the kernel before step 3's kernel existed:
 
 - **[hls/bb_stub/bb_top.cpp](hls/bb_stub/bb_top.cpp)** is a three-task `hls::task` design:
   `src → lane → sink`, with the lane as the RTL blackbox
@@ -267,21 +306,24 @@ Two designs exercise these pieces before step 3's kernel exists:
 ## 5. Verification
 
 Each testbench checks every output against the golden model's values, so a missing or extra
-output fails. Until step 1's `vectors/` arrive, two generators provide interim vector sets, both
-built on the plan's golden model:
-- **Lane level:** [verif/rtl/gen_lane_vectors.py](verif/rtl/gen_lane_vectors.py) writes `corner`
-  (71 pairs covering the plan's corner list) and `rand1k` (1,000 random pairs) as step tokens and
-  per-level `R` dumps. It also checks that the hit words, passed through the tracker's level-m
-  rule, give the golden `(dist, start)` for every pair.
-- **Kernel level:** [board/bitap_jobs.py](board/bitap_jobs.py) writes batches as the host sends
-  them: `corner` (35 batches with 118 result words, refused batches included), `rand1k`, `rand10k`,
-  `rand100k`, `perf_small` and `perf`.
+output fails. The vectors all come from the golden model
+([model/bitap_golden.py](model/bitap_golden.py), checked against edlib):
+- **Step 1's sets:** [model/gen_vectors.py](model/gen_vectors.py) writes `vectors/<set>/`: the DDR
+  image, the step tokens, per-level `R` dumps with each token's hit word, the result words and the
+  batch commands ([docs/interfaces.md](docs/interfaces.md) §5). `corner` (81 batches, 198 pairs,
+  12,787 tokens: the plan's corner list, refused batches included) and `rand1k` are committed;
+  `rand10k` (500 batches, 10,000 pairs) and `rand100k` are regenerated bit-identically.
+- **Board-side sets:** [board/bitap_jobs.py](board/bitap_jobs.py) writes batches as the host sends
+  them: `corner` (35 batches with 118 result words), `rand1k`, `rand10k`, `rand100k`, `perf_small`
+  and `perf`. The kernel flows run them as `bj:<set>`.
+- **Earlier:** before step 1's sets existed, the RTL tests ran on interim sets from
+  [verif/rtl/gen_lane_vectors.py](verif/rtl/gen_lane_vectors.py) (12-17).
 
 | What | Testbench | Checks | Result (date) |
 |---|---|---|---|
-| RTL array | [verif/rtl/tb_bitap_array.sv](verif/rtl/tb_bitap_array.sv), xsim | every PE's `R` and `oldR` for every `(pair, i, d ≤ dmax)`, and the hit word of every token, with random bubbles | **pass**: corner (4,033 tokens, 18,544 R values) and rand1k (64,202 tokens, 282,860 R values); 4 injected bugs caught (12-17) |
-| RTL lane | [verif/rtl/tb_bitap_lane.sv](verif/rtl/tb_bitap_lane.sv), xsim | every hit word in 6 modes: `full` (must read every cycle, latency exactly 11), `bubbles`, `bp50`, `bp90`, `stalls` (output blocked 20–200 cycles), `ce` | **pass**, all modes, both sets; 3 injected bugs caught (12-17) |
-| RTL lane as an HLS blackbox | [hls/bb_stub/](hls/bb_stub/) via [bb_build.py](hls/bb_stub/bb_build.py) | csim (the C body), C synthesis, XSI free-running and with random stalls on both AXI4-Streams; every hit word | **pass**: stub; real lane on corner and rand1k (12-17). [Table](hls/lane_rtl/README.md#what-the-blackbox-stub-showed-vitis-hls-20261) |
+| RTL array | [verif/rtl/tb_bitap_array.sv](verif/rtl/tb_bitap_array.sv), xsim | every PE's `R` and `oldR` for every `(pair, i, d ≤ dmax)`, and the hit word of every token, with random bubbles | **pass** on step 1's `vectors/corner` (12,787 tokens, 56,131 R values) and `vectors/rand1k` (63,620 tokens, 280,550 R values) (12-19); 4 injected bugs caught (12-17). [Counts](rtl/README.md#tests-verifrtl-xsim) |
+| RTL lane | [verif/rtl/tb_bitap_lane.sv](verif/rtl/tb_bitap_lane.sv), xsim | every hit word in 6 modes: `full` (must read every cycle, latency exactly 11), `bubbles`, `bp50`, `bp90`, `stalls` (output blocked 20–200 cycles), `ce` | **pass**, all modes, both of step 1's sets (12-19); 3 injected bugs caught (12-17) |
+| RTL lane as an HLS blackbox | [hls/bb_stub/](hls/bb_stub/) via [bb_build.py](hls/bb_stub/bb_build.py) | csim (the C body), C synthesis, XSI free-running and with random stalls on both AXI4-Streams; every hit word | **pass**: stub; real lane on corner and rand1k (12-17), and on step 1's corner (12-19). [Table](hls/lane_rtl/README.md#what-the-blackbox-stub-showed-vitis-hls-20261) |
 | Bring-up kernel | [tb_bitap_bringup.cpp](board/bringup/tb_bitap_bringup.cpp) (csim), [tb_xsi_bitap_kernel.cpp](board/bitap/tb_xsi_bitap_kernel.cpp) (XSI) | csim on 35 corner batches, including 5 refused batches and `num_pairs` = 0, 1, 3, 5; XSI on corner, rand1k and perf_small (4 × 2,000 pairs); every result word, untouched memory, one response per batch | **pass** (12-18) |
 | Memory-mapped top | [tb_xsi_bitap_mmqueue.cpp](board/bitap/tb_xsi_bitap_mmqueue.cpp) via [mm_build.py](board/bitap/mm_build.py) | the kernel inside [bitap_mmqueue.v](rtl/bitap_mmqueue.v), with a host model on `s_axi`; commands back to back and 2,000 cycles apart | **pass**, same sets (12-18) |
 | Host code | [board/bitap/mock_board.py](board/bitap/mock_board.py) | [bitap_host.py](board/bitap_host.py) against a simulated board (queues, SLVERR on empty pop, cache flush): word offsets, queue room, every result; injected faults (wrong result, missing response) must report FAIL without hanging | **pass** (12-18) |
@@ -290,6 +332,7 @@ built on the plan's golden model:
 | HLS lane tasks | `hls/bitap_build.py --through lanecheck` ([tb_lane_tasks.cpp](hls/kernel/tb_lane_tasks.cpp)) | Mask Generator → Step Sequencer → lane → Match Tracker: every token, hit word and result against `tokens.hex`, `rdump.txt`, `expected.hex`; HLS lane and the RTL lane's C model | **pass**, bit-identical, corner, rand1k, rand10k (12-19, g++) |
 | HLS kernel, C simulation | [tb_bitap_kernel.cpp](hls/kernel/tb_bitap_kernel.cpp) via `hls/bitap_build.py --through verify_csim` | every result word, untouched memory, one response per batch, all commands queued at once; 1 and 4 lanes, HLS lane and the RTL lane's C model | **pass** on corner, rand1k, rand10k, `bj:corner`, `bj:perf_small` under [hls/host_sim/](hls/host_sim/) (g++, FIFOs at their depths); **pass** under Vitis csim, 4 lanes, corner and rand10k (12-19, ecs04) |
 | HLS kernel, synthesis and XSI | `hls/bitap_build.py` (XSI through `board/bitap/mm_build.py`) | as the bring-up kernel's rows: the kernel alone, and inside `bitap_mmqueue.v` with commands back to back and 2,000 cycles apart | **pass**, 4 lanes, HLS lane: corner, rand10k, `bj:perf_small` (12-19) |
+| **Kernel with the RTL lane** (`LANE_RTL`, step 4) | `hls/bitap_build.py --lane rtl` | the same tests, unchanged: lanecheck and Vitis csim run the lane's C model; XSI runs the RTL lane ([bitap_lane.sv](rtl/bitap_lane.sv)) in all four lanes | **pass**, 4 lanes: lanecheck and Vitis csim on corner and rand10k; XSI on corner, rand10k, `bj:perf_small`, alone and inside `bitap_mmqueue.v` (12-19). [Table](hls/lane_rtl/README.md#results-in-the-kernel-vitisvivado-20261-ecs04-12-19) |
 | Board | [board/bitap_host.py](board/bitap_host.py) on the KV260 | corner, rand10k, rand100k; pairs/s | **not run yet** ([board/README.md](board/README.md)) |
 
 ## 6. Results and comparison with the goals
@@ -312,13 +355,41 @@ Reports: `build/ooc/<period>ns/`.
 
 | Design | WNS / WHS (ns) | CLB LUTs | CLB registers | BRAM | DSP | Report |
 |---|---|---|---|---|---|---|
+| **Kernel, 4 lanes, RTL lane** (`rtl_L4`), out of context | +2.571 / +0.037 (fmax 134.6 MHz) | **23,999 (20.5%)** | 28,616 (12.2%) | 0.5 | 16 | `build/ooc/kernel/rtl_L4/`, in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
+| **Kernel, 4 lanes, HLS lane** (`hls_L4`), out of context | +2.332 / +0.041 (fmax 130.4 MHz) | **29,587 (25.3%)** | 20,464 (8.7%) | 0.5 | 16 | `build/ooc/kernel/hls_L4/`, in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Bitap overlay with the bring-up kernel (whole PL) | +3.468 / +0.010 | 13,524 (11.6%) | 9,235 (3.9%) | 0.5 | 0 | `build/board/bitap/bitap_bringup/{timing_summary,utilization}.rpt` ([board/README.md](board/README.md) §5) |
 | of which the bring-up kernel | | 10,641 | | | | `utilization_hier.rpt`, same directory |
 | Pipe-cleaner: course `hist_mmqueue` overlay | +3.485 / +0.011 | 5,134 | 6,556 | 0.5 | 0 | `build/board/hist_mmqueue/` ([board/README.md](board/README.md) §2) |
 | Bring-up kernel, HLS estimate | est. Fmax 137 MHz | 25,253 | 6,038 | 2 | 0 | `build/bringup/proj/sol/syn/report/bitap_bringup_csynth.rpt`, summarized in `build/bringup/results/summary.json` |
 
-The HLS estimate of 25,253 LUTs falls to 10,641 after implementation. The unrolled 128-way mask
-builder dominates the estimate.
+The two kernels are implemented by [eval/ooc/kernel_ooc.tcl](eval/ooc/kernel_ooc.tcl): the kernel
+alone, without the queues and the Zynq, with 0 ns delays on its ports, as for the lane. WHS is
+register to register; hold from the input ports is −0.130 ns in both, an artifact of the 0 ns
+input delays ([eval/lane_ooc.md](eval/lane_ooc.md) explains it). The overlay with the real kernel
+is not built yet (section 9).
+
+HLS overestimates LUTs. Its estimates are 78,598 (`rtl_L4`) and 103,710 (`hls_L4`) for the kernels,
+and 25,253 for the bring-up kernel, which implemented in 10,641. The unrolled 128-way mask builder
+dominates the estimate: 39,896 LUTs for four Mask Generators, against 5,446 after implementation
+([eval/kernel_ooc.md](eval/kernel_ooc.md), "Where the logic goes").
+
+**The two lanes inside the kernel**, post-route at 100 MHz
+([eval/kernel_ooc.md](eval/kernel_ooc.md), "One lane inside the kernel"):
+
+| Lane | LUTs per lane | Registers per lane | Lane + its input FIFO, LUTs per lane | Kernel fmax |
+|---|---|---|---|---|
+| (a) HLS one-cycle lane | 1,811–1,826 | 1,009 | 2,755 | 130.4 MHz |
+| (c) RTL systolic lane | 1,272 | 3,047 | 1,356 | 134.6 MHz |
+
+Counting its input FIFO, the RTL lane uses half the LUTs of the HLS lane (1,356 against 2,755)
+and three times the registers. Its 8 PEs pipeline the levels, so each PE holds its own `R` and
+`oldR`. The input FIFO is the same module in both kernels, yet in the HLS-lane kernel Vivado
+places part of the lane's logic in it. That is why the comparison counts it in. **Neither lane
+limits the clock:** in both kernels the worst path at 100 MHz is in the Step Sequencer, from
+its `i` register through the `base[i]` select into the token FIFO (6 logic levels, 90% routing),
+which caps both kernels near 130–135 MHz. The RTL lane alone reaches 315.8 MHz (section 6.1). The
+plan's per-lane fmax for the HLS lane at `K = 7` needs that lane implemented alone (step 5,
+section 9).
 
 ### 6.3 Throughput in simulation (XSI)
 
@@ -326,9 +397,12 @@ builder dominates the estimate.
 |---|---|---|---|---|---|
 | Bring-up kernel | perf_small, 2 × 2,000 pairs at `n = 64` and 2 × 2,000 at `n = 128`, `K` = 0 and 7 | 960,251 | **88** at `n = 64`, **152** at `n = 128` (`n + 24`, the same for any `K`) | 1.14 M / 0.66 M | `build/bringup_xsi_more.log`; [board/bringup/README.md](board/bringup/README.md) |
 | RTL lane | `full` mode | | 1 token per cycle, latency 11 | | `tb_bitap_lane.sv` |
-| **Kernel, 4 lanes, HLS lane** | perf_small, as above | 196,175 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
+| **Kernel, 4 lanes, HLS lane** (`hls_L4`) | perf_small, as above | 196,175 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
+| **Kernel, 4 lanes, RTL lane** (`rtl_L4`) | perf_small, as above | 196,185 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
 
-The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
+The two kernels differ by 10 cycles in total: the RTL lane's latency of 11 cycles, against the HLS
+lane's 2, delays the first batch once, and after that tokens stream through either lane at one per
+cycle. The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
 16-cycle `LOAD`, the mask build and the `n`-cycle `STEP` loop one after another for each pair.
 The planned task split (section 3.1) overlaps those stages, which is what takes a lane to `n`
 cycles per pair.
@@ -337,34 +411,57 @@ cycles per pair.
 
 | Goal | Target | Measured so far | Status |
 |---|---|---|---|
-| Clock | 100 MHz | the whole overlay closes at 100 MHz (WNS +3.468 ns); the RTL lane alone reaches 315.8 MHz | met for everything built |
-| Lane throughput | II = 1 | the RTL lane reads every cycle (`full` mode); the HLS `STEP` loop reaches II = 1 | met |
+| Clock | 100 MHz | both four-lane kernels close 100 MHz out of context (WNS +2.571 ns with the RTL lane, +2.332 ns with the HLS lane); the bring-up overlay closes at 100 MHz (WNS +3.468 ns); the RTL lane alone reaches 315.8 MHz | met for everything built; the overlay with the real kernel is not built yet |
+| Lane throughput | II = 1 | the RTL lane reads every cycle (`full` mode); the HLS lane's `TOKENS` loop and every other loop in the kernel reach II = 1 ([eval/kernel_ooc.md](eval/kernel_ooc.md)) | met |
 | Lane latency | ≤ 12 | 11 cycles, fixed | met |
-| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI (four lanes, HLS lane); the one-task stand-in gives 88 / 152 | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); board pending |
-| Resources | fits the K26 at 100 MHz | one RTL lane is 1,272 LUTs, so four are about 5,100 (an estimate). The stand-in overlay uses 11.6% of LUTs | on track |
-| Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top; corner and rand1k pass at every other level built | met in simulation; board pending |
+| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI, with either lane (four lanes); the one-task stand-in gives 88 / 152 | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); board pending |
+| Resources | fits the K26 at 100 MHz | the four-lane kernel, post-route out of context: 23,999 LUTs (20.5%) and 28,616 registers (12.2%) with the RTL lane; 29,587 LUTs (25.3%) with the HLS lane. The bring-up overlay's shell (queues, interconnect) adds about 2,900 LUTs (13,524 − 10,641) | met for the kernel; the full overlay is not built yet |
+| Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top, with the HLS lane and with the RTL lane; corner and rand1k pass at every other level built | met in simulation; board pending |
 
 ## 7. Reproducing the results
 
 You need Vitis and Vivado 2026.1 on `PATH`, and the course's `hwdesign` checkout with its
 `.venv` (Waveflow) at `~/hwdesign`. To use other locations, set `HWDESIGN` or `WAVEFLOW_PY`. Run
-the Python scripts with that environment's Python. Every script writes only to `build/`.
+the Python scripts with that environment's Python. On the ecs servers, also
+`export WAVEFLOW_VITIS_PATH=/eda/xilinx/2026.1/Vitis`. Every script writes only to `build/`.
 
 | What | Command | Pass looks like |
 |---|---|---|
 | RTL regression (array and lane, corner and rand1k) | `verif/rtl/run_all.sh` | `run_all: PASSED` |
-| One RTL test | `verif/rtl/run_xsim.sh lane build/vectors/corner` | |
+| One RTL test | `verif/rtl/run_xsim.sh lane vectors/corner` | |
 | Lane out of context, 100/200/250 MHz → `eval/lane_ooc.md` | `eval/ooc/run_lane_ooc.sh` | |
-| Blackbox flow: stub, then the real lane | `python hls/bb_stub/bb_build.py --lane stub`<br>`python hls/bb_stub/bb_build.py --lane rtl --vec build/vectors/rand1k` | `results/summary.json` all pass |
+| Blackbox flow: stub, then the real lane | `python hls/bb_stub/bb_build.py --lane stub`<br>`python hls/bb_stub/bb_build.py --lane rtl --vec vectors/rand1k` | `results/summary.json` all pass |
 | Bring-up kernel: csim, synthesis, XSI | `python board/bringup/bringup_build.py --set rand1k --set perf_small` | `bringup_build: PASSED` |
 | Golden model, edlib check, vectors | `pytest model/`; `python model/gen_vectors.py` | `7 passed` |
-| HLS kernel: lanecheck, csim, synthesis, XSI | `python hls/bitap_build.py --lanes 4 --set corner --set rand10k` (`--lane rtl` for the RTL lane; `--sim host --through verify_csim` without Vitis) | `bitap_build: PASSED` |
-| XSI timing → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after XSI with `--xsi-set bj:perf_small`) | |
+| HLS kernel, HLS lane: lanecheck, csim, synthesis, XSI | `python hls/bitap_build.py --sim vitis --lanes 4 --set corner --set rand10k --xsi-set corner --xsi-set rand10k --xsi-set bj:perf_small` (`--sim host --through verify_csim` without Vitis) | `bitap_build: PASSED (hls_L4)` |
+| HLS kernel, RTL lane (step 4) | the same command with `--lane rtl` | `bitap_build: PASSED (rtl_L4)` |
+| XSI timing → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after the two runs above) | |
+| Both kernels out of context at 100 MHz → `eval/kernel_ooc.md` | `eval/ooc/run_kernel_ooc.sh hls_L4 rtl_L4` (after the two runs above) | `KERNEL_OOC` lines with WNS ≥ 0 |
 | Software baseline (A53, x86) | `python3 eval/baseline/bitap_baseline.py --pairs 100000` | `BASELINE: PASS` |
 | Kernel inside the memory-mapped top | `python board/bitap/mm_build.py --verilog <syn/verilog> --top <top> --set corner` | `mm_build: PASSED` |
 | Host code against a simulated board | `python board/bitap/mock_board.py` | `BOARD BITAP: PASS` |
 | Overlay (XSI gate, then bitstream) | `board/bitap/build_overlay.sh [<syn/verilog> <top>]` | timing met |
-| On the KV260 | [board/README.md](board/README.md) §5 | `BOARD BITAP: PASS` |
+| On the KV260 | [board/README.md](board/README.md) §5 (bring-up kernel), §6 (step 3's kernel, RTL lane) | `BOARD BITAP: PASS` |
+
+**How the testing is automated.** Each row above is one command that runs every stage of its flow
+and stops at the first failure:
+- **Checks against the golden model.** Every testbench compares every output with values from the
+  golden model, and a missing or extra output fails.
+- **Bounded runs.** Each XSI run is bounded in cycles, so a deadlock shows up as a missing response,
+  not a hang.
+- **[hls/bitap_build.py](hls/bitap_build.py):** `headers` → `lanecheck` → `csim` → `synth` → `xsi`,
+  each gated on the one before. Its XSI step is [board/bitap/mm_build.py](board/bitap/mm_build.py),
+  so every kernel is tested alone and behind the memory-mapped queues.
+- **Results files.** `bitap_build.py`, [bb_build.py](hls/bb_stub/bb_build.py),
+  [bringup_build.py](board/bringup/bringup_build.py) and `mm_build.py` write
+  `results/summary.json` in their work directory and end with one status line (`… PASSED` or
+  `… FAILED`; `bb_build.py` prints `… passed` and stops with an error otherwise).
+- **Exit status.** [verif/rtl/run_all.sh](verif/rtl/run_all.sh) and
+  [run_xsim.sh](verif/rtl/run_xsim.sh) exit non-zero unless the testbench log says `TEST PASSED`.
+- **Result tables.** [hls/timing_sim.py](hls/timing_sim.py),
+  [eval/ooc/make_table.py](eval/ooc/make_table.py) and
+  [eval/ooc/make_kernel_table.py](eval/ooc/make_kernel_table.py) write the committed tables in
+  `eval/` from the reports.
 
 ## 8. Repository map
 
@@ -379,13 +476,13 @@ the Python scripts with that environment's Python. Every script writes only to `
 | [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches | [bitap_baseline.py](eval/baseline/bitap_baseline.py) |
 | [rtl/](rtl/) | the systolic lane (`bitap_pkg.sv`, `bitap_pe.sv`, `bitap_array.sv`, `bitap_lane.sv`), its blackbox wrapper `bitap_lane_rtl.v`, and the board top `bitap_mmqueue.v` | [rtl/README.md](rtl/README.md) |
 | [verif/rtl/](verif/rtl/) | xsim testbenches for the array and the lane, the interim vector generator, `run_all.sh` | [rtl/README.md](rtl/README.md#tests-verifrtl-xsim) |
-| [hls/lane_rtl/](hls/lane_rtl/) | the RTL lane's HLS blackbox description and C model | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
+| [hls/lane_rtl/](hls/lane_rtl/) | the RTL lane's HLS blackbox description and C model; `hls/bitap_build.py` makes one copy per lane from them | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
 | [hls/bb_stub/](hls/bb_stub/) | the three-task design that proves the blackbox flow | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
 | [board/bringup/](board/bringup/) | the stand-in kernel with the final external interface | [board/bringup/README.md](board/bringup/README.md) |
 | [board/bitap/](board/bitap/) | block design Tcl, overlay build, XSI tests of the kernel and memory-mapped top, mock board, report generator | [board/README.md](board/README.md) |
 | [board/](board/) | `bitap_host.py`, `bitap_jobs.py` (packing, commands, batch golden, vector sets), notebook | [board/README.md](board/README.md) |
 | [board/hist_mmqueue/](board/hist_mmqueue/) | the course's histogram overlay, rebuilt for the K26 as a board pipe-cleaner | [board/README.md](board/README.md) §2 |
-| [eval/](eval/) | out-of-context scripts and [eval/lane_ooc.md](eval/lane_ooc.md) | |
+| [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI) | |
 | [slides/](slides/) | the plan presentation and its talking points | |
 
 Planned, from step 5: `results.md`.
@@ -393,15 +490,17 @@ Planned, from step 5: `results.md`.
 ## 9. Open items
 
 From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
-- **Step 1:** done. The RTL tests should rerun on `vectors/` (`verif/rtl/run_all.sh`).
-- **Step 3:** done for the HLS lane (Vitis csim, synthesis, XSI on corner and 10k,
-  `eval/timing_sim.md`). Post-synthesis LUT/FF/fmax of the kernel still to record.
-- **Step 4:** swap in the RTL lane (`LANE_RTL`) and rerun XSI. Then build the overlay, run it on
-  the KV260 for correctness and pairs/s (n ∈ {64, 128}, K ∈ {0, 7}), run the A53 software
-  baseline, and write `eval/board_results.md` and `eval/board_impl.md`
-  ([plans/step4_status.md](plans/step4_status.md) has the runbook).
-- **Step 5:** compare the HLS one-cycle lane with the RTL systolic lane on the K26 (LUT, FF and
-  fmax at K = 7), and write `results.md`.
+- **Step 1:** done. The RTL tests pass on `vectors/` (12-19).
+- **Step 3:** done (Vitis csim, synthesis, XSI on corner and 10k, `eval/timing_sim.md`; HLS and
+  post-route LUT/FF/fmax and loop IIs in `eval/kernel_ooc.md`).
+- **Step 4:** the RTL lane is in the kernel and passes XSI (12-19). Left, all on the board: build
+  the overlay from `rtl_L4`, run it on the KV260 for correctness and pairs/s (n ∈ {64, 128},
+  K ∈ {0, 7}), run the A53 software baseline, and write `eval/board_results.md` and
+  `eval/board_impl.md` ([plans/step4_status.md](plans/step4_status.md) has the runbook).
+- **Step 5:** write up the comparison of the HLS one-cycle lane with the RTL systolic lane. The
+  in-kernel numbers at 100 MHz are in `eval/kernel_ooc.md`; the plan's per-lane LUT, FF and fmax at
+  K = 7 still needs the HLS lane alone out of context (`hls/run.tcl`, stage `lane_synth`). Then
+  `results.md`.
 - **Resource budget:** set a per-design number tighter than "fits the K26".
 
 ## 10. Credits

@@ -90,8 +90,11 @@ itself, with exactly this signature (Vitis refuses the blackbox if a task functi
 void bitap_lane_xxx(hls::stream<ap_uint<147>>& tok, hls::stream<ap_uint<12>>& hit);
 ```
 
-`LANE_RTL` selects which function each lane task runs. Fields are LSB-first in this order, which is
-what Waveflow's `pack_to_uint` gives `StepToken`/`HitWord` in `schema/bitap_schema.py`:
+`LANE_RTL` selects which function each lane task runs. In the four-lane kernel, lane `l` runs its
+own copy of the blackbox, `bitap_lane_rtl<l>`, with this same signature: Vitis clones a function
+that several tasks run, and a cloned blackbox crashes C synthesis
+([hls/lane_rtl/README.md](../hls/lane_rtl/README.md), rule 6). Fields are LSB-first in this order,
+which is what Waveflow's `pack_to_uint` gives `StepToken`/`HitWord` in `schema/bitap_schema.py`:
 
 | Message | Width | Layout |
 |---|---|---|

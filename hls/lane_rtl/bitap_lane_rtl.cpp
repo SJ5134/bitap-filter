@@ -9,13 +9,21 @@
 // share them in C simulation, and an hls::task re-fires the body for the next pair.
 //
 // Arithmetic as in the RTL (bitap_pe.sv): 128-bit words, nothing masked above bit m-1.
+//
+// BITAP_LANE_RTL_FN names the function (default bitap_lane_rtl). The kernel has one blackbox per
+// lane, bitap_lane_rtl0..3, and hls/bitap_build.py writes each lane's C file as a #define of this
+// name followed by an #include of this file (README.md here, rule 6).
 #include <ap_int.h>
 #include <hls_stream.h>
+
+#ifndef BITAP_LANE_RTL_FN
+#define BITAP_LANE_RTL_FN bitap_lane_rtl
+#endif
 
 typedef ap_uint<147> lane_tok_t;
 typedef ap_uint<12>  lane_hit_t;
 
-void bitap_lane_rtl(hls::stream<lane_tok_t>& tok, hls::stream<lane_hit_t>& hit) {
+void BITAP_LANE_RTL_FN(hls::stream<lane_tok_t>& tok, hls::stream<lane_hit_t>& hit) {
     const int NLEV = 8;
     ap_uint<128> R[NLEV];
     bool last = false;

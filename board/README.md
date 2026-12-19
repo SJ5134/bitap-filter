@@ -10,11 +10,11 @@ the ecs server (Vivado 2026.1); running needs the board, which Srijan has.
 | 2 | Install the Kria Ubuntu image and Kria-PYNQ | the board, a microSD card, Ethernet (HDMI is optional: the USB-UART console and SSH are enough) | **to do** (section 1) |
 | 2 | Run the pipe-cleaner: the course's `hist_mmqueue` overlay, five histogram jobs checked against NumPy | the board, plus the overlay from section 2 | **to do** (section 3); the overlay is built |
 | 4 | Run the Bitap overlay with the bring-up kernel: corner and 10k sets, pairs/s | the board, plus the overlay from section 5 | **to do** (section 5); the overlay is built and the host code is tested against a mock board |
-| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus that overlay (section 6: needs step 3's kernel first) | later |
-| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board | later |
+| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **to do** (section 6); the kernel passes XSI with both lanes (12-19); the overlay is not built yet |
+| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board | **to do**: `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json` |
 
-Everything else in steps 2 and 4 needs no board, and is done or waits only on step 3
-(`plans/step4_status.md`).
+Everything else in steps 2 and 4 needs no board, and is done, including the RTL lane inside step 3's
+kernel (`plans/step4_status.md`). Building the overlay in section 6 needs only the ecs server.
 
 ## 1. Install (once; most of it runs unattended)
 
@@ -120,15 +120,17 @@ If it fails:
 | Buffer physical address / word offset | to be filled in on the board |
 | Fixes needed | to be filled in |
 
-Once this passes, step 4's Bitap overlay reuses `bd_hist_mmqueue.tcl` with the Bitap kernel's
-memory-mapped top in place of `hist_mmqueue`, and the same host pattern: queues, flush and
-invalidate, and word offsets.
+Step 4's Bitap overlay (sections 5 and 6) reuses this block design, as `board/bitap/bd_bitap.tcl`,
+with the Bitap kernel's memory-mapped top in place of `hist_mmqueue`, and the same host pattern:
+queues, flush and invalidate, and word offsets. So a pass here also clears the Bitap overlay's
+addressing and cache handling.
 
 ## 5. The Bitap overlay with the bring-up kernel (step 4)
 
-Step 3's kernel does not exist yet, so the board path is built and tested around a stand-in with the
-same external interface (`board/bringup/README.md`). The same scripts build the overlay with the
-real kernel later (section 6).
+The board path was built and tested before step 3's kernel existed, around a stand-in with the same
+external interface (`board/bringup/README.md`). Running this overlay first on the board tests the
+host code and the overlay's address map before the real kernel goes on. The same scripts build the
+overlay with the real kernel (section 6).
 
 **Build (ecs server, no board).**
 
@@ -192,15 +194,54 @@ code against a simulated board on the server. Use it to tell a host bug from a h
 
 ## 6. The Bitap overlay with step 3's kernel
 
-When step 3's kernel passes XSI, `plans/step4_status.md` has the runbook. In short:
+Step 3's kernel `bitap_kernel` passes XSI with both lanes, alone and inside `rtl/bitap_mmqueue.v`
+(12-19; `plans/step4_status.md`, `hls/lane_rtl/README.md`). The plan chose the RTL systolic lane,
+so the overlay is built from the four-lane RTL-lane kernel, `rtl_L4`.
+
+**Build (ecs server, no board).**
 
 ```bash
-python board/bitap/mm_build.py --verilog <its proj>/sol/syn/verilog --top <its top> --set corner --set rand1k
-board/bitap/build_overlay.sh <its proj>/sol/syn/verilog <its top>       # also with the RTL lane
-python board/bitap/report.py impl build/board/bitap/<its top>          # -> eval/board_impl.md
+# only if build/hls/rtl_L4/ is missing: the kernel, through csim, synthesis and XSI (~9 min)
+python hls/bitap_build.py --sim vitis --lane rtl --lanes 4 --set corner --set rand10k \
+    --xsi-set corner --xsi-set rand10k --xsi-set bj:perf_small
+board/bitap/build_overlay.sh build/hls/rtl_L4/proj/sol/syn/verilog bitap_kernel   # XSI gate, then ~20-30 min Vivado
+python board/bitap/report.py impl build/board/bitap/bitap_kernel                  # -> eval/board_impl.md
 ```
 
-Then copy `build/board/bitap/<its top>/overlay` to the board and run it as in section 5.
+- **Behind the queues already:** `bitap_build.py`'s XSI step already runs `mm_build.py` (the
+  kernel alone and inside `bitap_mmqueue.v`) on corner, rand10k and perf_small, and
+  `build_overlay.sh` repeats that on corner as its gate.
+- **The lane's files:** `bd_bitap.tcl` adds every `.v` and `.sv` file in the `syn/verilog`
+  directory. That covers the four lane wrappers (`bitap_lane_rtl0..3.v`) and the lane's
+  SystemVerilog, which Vitis copies there.
+- **One output directory:** both kernels (HLS lane, `hls_L4`; RTL lane, `rtl_L4`) have the top
+  `bitap_kernel`, so both overlays go to `build/board/bitap/bitap_kernel/`. Building the second
+  overwrites the first.
+
+What to expect:
+- **Timing:** the kernel alone, out of context, closes 100 MHz with WNS +2.571 ns in 23,999 LUTs
+  (`eval/kernel_ooc.md`). The bring-up overlay's shell added about 2,900 LUTs to its kernel
+  (section 5), so the whole design should be near 27,000 LUTs (23% of the K26). If timing fails,
+  the worst paths are in `build/board/bitap/bitap_kernel/timing_summary.rpt`. Out of context,
+  the worst path is in the Step Sequencer, not the lane.
+- **Throughput:** XSI gives 17.1 cycles per pair at n = 64 and 32.0 at n = 128, which is 5.86 M and
+  3.12 M pairs/s at 100 MHz (`eval/timing_sim.md`). As in section 5, a board measurement far below
+  that points to the host's polling or buffer handling.
+
+**Run (board).** Copy `build/board/bitap/bitap_kernel/overlay` to the board and run it as in
+section 5:
+
+```bash
+scp -r build/board/bitap/bitap_kernel/overlay ubuntu@<board-ip>:~/bitap_kernel
+ssh ubuntu@<board-ip>
+sudo su
+source /etc/profile.d/pynq_venv.sh
+cd /home/ubuntu/bitap_kernel && python3 bitap_host.py        # corner, rand10k, perf
+python3 bitap_host.py --set rand100k                          # if there is time
+```
+
+`cat KERNEL` in the overlay directory names the kernel inside. Then record as in section 5:
+`python board/bitap/report.py results <file>`.
 
 ## 7. Record (step 4)
 
@@ -208,5 +249,7 @@ Then copy `build/board/bitap/<its top>/overlay` to the board and run it as in se
 |---|---|
 | Bitap overlay, bring-up kernel, build of 2026-12-18 | built; 100 MHz met (WNS +3.468 ns); 13,524 LUTs, 9,235 FFs, 0.5 BRAM; passes the mock board |
 | Bring-up overlay on the board (`bitap_host.py`) | to be filled in on the board |
-| Bitap overlay, step 3's kernel | later |
-| A53 baseline | later |
+| Step 3's kernel with the RTL lane (`rtl_L4`), server, 2026-12-19 | passes XSI alone and inside `bitap_mmqueue.v`; out of context 100 MHz met (WNS +2.571 ns), 23,999 LUTs, 28,616 FFs (`eval/kernel_ooc.md`) |
+| Bitap overlay, step 3's kernel | to be built (section 6) |
+| Step 3's kernel on the board (`bitap_host.py`) | to be filled in on the board |
+| A53 baseline | to be filled in on the board |

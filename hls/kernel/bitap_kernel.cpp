@@ -18,8 +18,8 @@
 //   m_wr    m_axi gmem1, offset=off: one 32-bit result word per pair
 //   s_done  AXI4-Stream, 32-bit: one BitapResp (2 words) per batch, after its results are in memory
 //
-// Compile-time switches: BITAP_L (lanes), LANE_RTL (each lane task runs the RTL blackbox
-// bitap_lane_rtl, hls/lane_rtl/, instead of bitap_lane_hls).
+// Compile-time switches: BITAP_L (lanes), LANE_RTL (lane task l runs the RTL blackbox
+// bitap_lane_rtl<l>, a copy of hls/lane_rtl/'s, instead of bitap_lane_hls).
 #include "bitap_types.h"
 #include "bitap_job.h"
 #include "bitap_lane_tasks.h"
@@ -27,14 +27,18 @@
 #include "mem_w_stream_framed_done_task.h"
 #include <hls_task.h>
 
+// Under LANE_RTL each lane runs its own copy of the RTL blackbox, bitap_lane_rtl0..3 (written by
+// hls/bitap_build.py from hls/lane_rtl/): when several tasks run one function, Vitis clones it
+// (bitap_lane_rtl.10, .11, ...), and C synthesis crashes on a cloned blackbox
+// (hls/lane_rtl/README.md, rule 6).
 #ifdef LANE_RTL
-#define LANE_FN bitap_lane_rtl
+#define LANE_FN(l) bitap_lane_rtl##l
 #else
-#define LANE_FN bitap_lane_hls
+#define LANE_FN(l) bitap_lane_hls
 #endif
 
 // One lane's FIFOs and its four tasks. The lane task's body is the lane function itself (an RTL
-// blackbox may not be called from inside a task body: hls/lane_rtl/README.md).
+// blackbox may not be called from inside a task body: hls/lane_rtl/README.md, rule 1).
 #define LANE_FIFOS(l)                                                                              \
     hls_thread_local hdr_fifo_t hdr_mg##l, hdr_ss##l, hdr_tr##l;                                   \
     hls_thread_local rd_fifo_t lane_rd##l;                                                         \
@@ -47,7 +51,7 @@
     hls_thread_local hls::task t_mg##l(bitap_maskgen, hdr_mg##l, lane_rd##l, hdr_ss##l, masks##l); \
     hls_thread_local hls::task t_ss##l(bitap_stepseq, hdr_ss##l, masks##l, lane_rf##l, hdr_tr##l,  \
                                        tok##l);                                                    \
-    hls_thread_local hls::task t_ln##l(LANE_FN, tok##l, hit##l);                                   \
+    hls_thread_local hls::task t_ln##l(LANE_FN(l), tok##l, hit##l);                                \
     hls_thread_local hls::task t_tr##l(bitap_tracker, hdr_tr##l, hit##l, res##l);
 #define DISP_ARGS(l) , hdr_mg##l, lane_rd##l, lane_rf##l
 #define COLL_ARGS(l) , res##l
