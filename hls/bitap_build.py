@@ -116,7 +116,9 @@ def load_set(name: str) -> list:
 
 # ---------------------------------------------------------------- Vitis
 def have_vitis() -> bool:
-    return shutil.which("vitis-run") is not None or shutil.which("vitis_hls") is not None
+    """vitis-run / vitis_hls on PATH, or WAVEFLOW_VITIS_PATH set (the ECS servers: /eda/xilinx/2026.1/Vitis)."""
+    return (shutil.which("vitis-run") is not None or shutil.which("vitis_hls") is not None
+            or bool(os.environ.get("WAVEFLOW_VITIS_PATH")))
 
 
 def vitis(work: Path, stage: str, lane: str, nl: int, **env) -> str:
