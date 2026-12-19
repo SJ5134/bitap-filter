@@ -6,17 +6,21 @@ the whole read against some substring of the window, capped at a threshold K. Pa
 than K edits are rejected before the expensive alignment step. The target is the KV260 (K26 SOM,
 `xck26-sfvc784-2LV-c`) with Vitis and Vivado 2026.1.
 
-**Status, Fri 2026-12-18.** The work follows a five-step plan
+**Status, Sat 2026-12-19.** The work follows a five-step plan
 ([plans/execution_plan.md](plans/execution_plan.md)).
 - **Done:**
+  - the golden model with its edlib test, the vector sets, the message schema and
+    `docs/interfaces.md` (step 1, [plans/step1_status.md](plans/step1_status.md));
   - the RTL systolic lane, verified in xsim and implemented on the K26 (step 2);
   - the RTL lane proven as a Vitis HLS blackbox under csim, synthesis and XSI;
+  - the four-lane HLS kernel `bitap_kernel` with the HLS lane and the `LANE_RTL` switch, passing
+    C simulation on a host model of its task network (step 3,
+    [plans/step3_status.md](plans/step3_status.md));
   - the whole board path built and checked in simulation: memory-mapped top, block design,
     bitstream and host code. It runs a stand-in kernel with the final external interface
     (step 4).
-- **Not yet in the repository:**
-  - the golden model, vector generator and message schema (step 1);
-  - the four-lane HLS kernel (step 3);
+- **Not yet done:**
+  - the kernel through Vitis csim, synthesis and XSI (step 3; needs the ecs server);
   - runs on the board.
 
 Each section below says which parts are built and which are still planned.
@@ -63,12 +67,11 @@ R[d] = oldR[d-1] & (oldR[d-1] << 1) & (R[d-1] << 1) & ((oldR[d] << 1) | PM[ref[i
 `PM[c]` has bit `m-1-j` cleared where `read[j] == c`. Base `i` has a hit at level `d` when bit
 `m-1` of `R[d]` is 0. The answer is the smallest such `d`, with ties going to the smaller `i`.
 
-- **Golden model:** the Python function in
-  [initial_plan.md, "Mathematical operations"](plans/initial_plan.md#mathematical-operations).
-  During planning it matched edlib exactly on 30,000 random pairs. The interim vector generator
+- **Golden model:** [model/bitap_golden.py](model/bitap_golden.py), the initial plan's function
+  unchanged. [model/test_bitap.py](model/test_bitap.py) checks it against edlib (infix mode,
+  leftmost start) on 30,000 random pairs (`pytest model/`). The interim vector generator
   [verif/rtl/gen_lane_vectors.py](verif/rtl/gen_lane_vectors.py) and the NumPy batch golden in
-  [board/bitap_jobs.py](board/bitap_jobs.py) both use it. Step 1 moves it to
-  `model/bitap_golden.py`, with the edlib check as a test.
+  [board/bitap_jobs.py](board/bitap_jobs.py) are both checked against it.
 - **Why it suits hardware:**
   - each bit of `R[d]` depends on five bits, so it costs one 6-input LUT, and a 128-bit update
     finishes in one cycle;
@@ -152,7 +155,7 @@ implementations share them. The layouts are fixed in
 
 ## 3. Design
 
-### 3.1 Architecture (planned kernel, step 3)
+### 3.1 Architecture (the kernel, step 3: [hls/kernel/](hls/kernel/))
 
 The kernel is a chain of concurrent `hls::task`s joined by FIFOs: load → compute → store
 ([initial_plan.md, "IP Architecture"](plans/initial_plan.md#ip-architecture)). The four tasks per
@@ -164,12 +167,13 @@ flowchart LR
   CTL -- "read cmd + BitapDesc" --> RD[Read mover<br/>m_axi gmem0]
   RD -- "BitapDesc + record words" --> DSP[Pair Dispatcher]
   subgraph LANES["× L = 4 lanes, pair p to lane p mod L"]
-    MG[Mask Generator] -- "PM table 4×128" --> SS[Step Sequencer]
+    MG[Mask Generator] -- "LaneHdr + PM table 4×128" --> SS[Step Sequencer]
+    SS -- "LaneHdr" --> MT
     SS -- "step token 147 b" --> LN[Lane: 8-PE systolic RTL<br/>or one-cycle HLS]
     LN -- "hit word 12 b" --> MT[Match Tracker]
   end
   DSP -- "LaneHdr + read" --> MG
-  DSP -- "LaneHdr + ref" --> SS
+  DSP -- "ref" --> SS
   DSP -- "BitapDesc" --> COL[Result Collector]
   MT -- "result word" --> COL
   COL -- "write cmd + BitapDesc + results" --> WR[Write mover<br/>m_axi gmem1]
@@ -281,6 +285,10 @@ built on the plan's golden model:
 | Memory-mapped top | [tb_xsi_bitap_mmqueue.cpp](board/bitap/tb_xsi_bitap_mmqueue.cpp) via [mm_build.py](board/bitap/mm_build.py) | the kernel inside [bitap_mmqueue.v](rtl/bitap_mmqueue.v), with a host model on `s_axi`; commands back to back and 2,000 cycles apart | **pass**, same sets (12-18) |
 | Host code | [board/bitap/mock_board.py](board/bitap/mock_board.py) | [bitap_host.py](board/bitap_host.py) against a simulated board (queues, SLVERR on empty pop, cache flush): word offsets, queue room, every result; injected faults (wrong result, missing response) must report FAIL without hanging | **pass** (12-18) |
 | Batch golden | `python board/bitap_jobs.py --selftest` | the NumPy batch golden against the scalar golden | pass |
+| Golden model | [model/test_bitap.py](model/test_bitap.py), `pytest model/` | edlib on 30,000 random pairs and every corner pair (dist, pass, leftmost start); token/hit layouts vs `bitap_pkg.sv` and the schema; packing vs `bitap_jobs.py`; the vector files against each other | **pass** (12-19) |
+| HLS lane tasks | `hls/bitap_build.py --through lanecheck` ([tb_lane_tasks.cpp](hls/kernel/tb_lane_tasks.cpp)) | Mask Generator → Step Sequencer → lane → Match Tracker: every token, hit word and result against `tokens.hex`, `rdump.txt`, `expected.hex`; HLS lane and the RTL lane's C model | **pass**, bit-identical, corner, rand1k, rand10k (12-19, g++) |
+| HLS kernel, C simulation | [tb_bitap_kernel.cpp](hls/kernel/tb_bitap_kernel.cpp) via `hls/bitap_build.py --through verify_csim` | every result word, untouched memory, one response per batch, all commands queued at once; 1 and 4 lanes, HLS lane and the RTL lane's C model | **pass** on corner, rand1k, rand10k, `bj:corner`, `bj:perf_small` under [hls/host_sim/](hls/host_sim/) (g++, FIFOs at their depths) (12-19); **Vitis csim not run yet** |
+| HLS kernel, synthesis and XSI | `hls/bitap_build.py` (XSI through `board/bitap/mm_build.py`) | as the bring-up kernel's rows, on corner and rand10k | **not run yet** (needs the ecs server) |
 | Board | [board/bitap_host.py](board/bitap_host.py) on the KV260 | corner, rand10k, rand100k; pairs/s | **not run yet** ([board/README.md](board/README.md)) |
 
 ## 6. Results and comparison with the goals
@@ -347,6 +355,10 @@ the Python scripts with that environment's Python. Every script writes only to `
 | Lane out of context, 100/200/250 MHz → `eval/lane_ooc.md` | `eval/ooc/run_lane_ooc.sh` | |
 | Blackbox flow: stub, then the real lane | `python hls/bb_stub/bb_build.py --lane stub`<br>`python hls/bb_stub/bb_build.py --lane rtl --vec build/vectors/rand1k` | `results/summary.json` all pass |
 | Bring-up kernel: csim, synthesis, XSI | `python board/bringup/bringup_build.py --set rand1k --set perf_small` | `bringup_build: PASSED` |
+| Golden model, edlib check, vectors | `pytest model/`; `python model/gen_vectors.py` | `7 passed` |
+| HLS kernel: lanecheck, csim, synthesis, XSI | `python hls/bitap_build.py --lanes 4 --set corner --set rand10k` (`--lane rtl` for the RTL lane; `--sim host --through verify_csim` without Vitis) | `bitap_build: PASSED` |
+| XSI timing → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after XSI with `--xsi-set bj:perf_small`) | |
+| Software baseline (A53, x86) | `python3 eval/baseline/bitap_baseline.py --pairs 100000` | `BASELINE: PASS` |
 | Kernel inside the memory-mapped top | `python board/bitap/mm_build.py --verilog <syn/verilog> --top <top> --set corner` | `mm_build: PASSED` |
 | Host code against a simulated board | `python board/bitap/mock_board.py` | `BOARD BITAP: PASS` |
 | Overlay (XSI gate, then bitstream) | `board/bitap/build_overlay.sh [<syn/verilog> <top>]` | timing met |
@@ -356,7 +368,13 @@ the Python scripts with that environment's Python. Every script writes only to `
 
 | Path | Contents | Docs |
 |---|---|---|
-| [plans/](plans/) | [initial plan](plans/initial_plan.md) (IP definition, architecture, interfaces), [execution plan](plans/execution_plan.md) (steps, cut-offs), status of [step 2](plans/step2_status.md) and [step 4](plans/step4_status.md) | |
+| [plans/](plans/) | [initial plan](plans/initial_plan.md) (IP definition, architecture, interfaces), [execution plan](plans/execution_plan.md) (steps, cut-offs), status of steps [1](plans/step1_status.md), [2](plans/step2_status.md), [3](plans/step3_status.md) and [4](plans/step4_status.md) | |
+| [model/](model/) | the golden model, its edlib test, the vector generator | [docs/interfaces.md](docs/interfaces.md) §5 |
+| [schema/](schema/) | `bitap_schema.py`: every message as a Waveflow schema | [docs/interfaces.md](docs/interfaces.md) |
+| [vectors/](vectors/) | step 1's corner and rand1k sets (rand10k, rand100k regenerated) | [docs/interfaces.md](docs/interfaces.md) §5 |
+| [hls/kernel/](hls/kernel/), [hls/bitap_build.py](hls/bitap_build.py) | the HLS kernel `bitap_kernel`: tasks, HLS lane, testbenches; build, csim, synthesis, XSI | [plans/step3_status.md](plans/step3_status.md) |
+| [hls/host_sim/](hls/host_sim/) | a g++ model of `hls::stream`/`hls::task` for checking the kernel without Vitis | [hls_stream.h](hls/host_sim/hls_stream.h) |
+| [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches | [bitap_baseline.py](eval/baseline/bitap_baseline.py) |
 | [rtl/](rtl/) | the systolic lane (`bitap_pkg.sv`, `bitap_pe.sv`, `bitap_array.sv`, `bitap_lane.sv`), its blackbox wrapper `bitap_lane_rtl.v`, and the board top `bitap_mmqueue.v` | [rtl/README.md](rtl/README.md) |
 | [verif/rtl/](verif/rtl/) | xsim testbenches for the array and the lane, the interim vector generator, `run_all.sh` | [rtl/README.md](rtl/README.md#tests-verifrtl-xsim) |
 | [hls/lane_rtl/](hls/lane_rtl/) | the RTL lane's HLS blackbox description and C model | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
@@ -368,16 +386,14 @@ the Python scripts with that environment's Python. Every script writes only to `
 | [eval/](eval/) | out-of-context scripts and [eval/lane_ooc.md](eval/lane_ooc.md) | |
 | [slides/](slides/) | the plan presentation and its talking points | |
 
-Planned, from steps 1, 3 and 5: `model/` (golden model, edlib test, vector generator),
-`schema/bitap_schema.py`, `docs/interfaces.md`, the HLS kernel in `hls/`, and `results.md`.
+Planned, from step 5: `results.md`.
 
 ## 9. Open items
 
 From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
-- **Step 1:** golden model with its edlib test, vector sets (corner, 1k, 10k, 100k), the
-  schema, and `docs/interfaces.md`. The RTL tests then rerun on these vectors.
-- **Step 3:** the four-lane HLS kernel with the HLS one-cycle lane: csim, synthesis and XSI on
-  the corner set and 10k pairs, plus cycle timing from XSI (`eval/timing_sim.md`).
+- **Step 1:** done. The RTL tests should rerun on `vectors/` (`verif/rtl/run_all.sh`).
+- **Step 3:** the kernel through Vitis csim, synthesis and XSI on the corner set and 10k pairs,
+  then cycle timing from XSI (`hls/timing_sim.py` → `eval/timing_sim.md`).
 - **Step 4:** swap in the RTL lane (`LANE_RTL`) and rerun XSI. Then build the overlay, run it on
   the KV260 for correctness and pairs/s (n ∈ {64, 128}, K ∈ {0, 7}), run the A53 software
   baseline, and write `eval/board_results.md` and `eval/board_impl.md`

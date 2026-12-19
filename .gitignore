@@ -14,3 +14,6 @@ xsim.dir/
 .ipynb_checkpoints/
 # Waveflow's event log (written by its toolchain wrappers)
 .waveflow/
+# Step 1's large vector sets: regenerated bit-identically by model/gen_vectors.py (fixed seeds)
+vectors/rand10k/
+vectors/rand100k/
