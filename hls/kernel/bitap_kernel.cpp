@@ -33,18 +33,24 @@
 #define LANE_FN bitap_lane_hls
 #endif
 
-#if BITAP_L < 1 || BITAP_L > 4
-#error "BITAP_L must be 1..4 (the lane tasks are instantiated by name below)"
-#endif
-
-// One lane's four tasks. The lane task's body is the lane function itself (an RTL blackbox may not
-// be called from inside a task body: hls/lane_rtl/README.md).
-#define BITAP_LANE(l)                                                                              \
-    hls_thread_local hls::task t_mg##l(bitap_maskgen, hdr_mg[l], lane_rd[l], hdr_ss[l], masks[l]);  \
-    hls_thread_local hls::task t_ss##l(bitap_stepseq, hdr_ss[l], masks[l], lane_rf[l], hdr_tr[l],  \
-                                       tok[l]);                                                    \
-    hls_thread_local hls::task t_ln##l(LANE_FN, tok[l], hit[l]);                                   \
-    hls_thread_local hls::task t_tr##l(bitap_tracker, hdr_tr[l], hit[l], res[l]);
+// One lane's FIFOs and its four tasks. The lane task's body is the lane function itself (an RTL
+// blackbox may not be called from inside a task body: hls/lane_rtl/README.md).
+#define LANE_FIFOS(l)                                                                              \
+    hls_thread_local hdr_fifo_t hdr_mg##l, hdr_ss##l, hdr_tr##l;                                   \
+    hls_thread_local rd_fifo_t lane_rd##l;                                                         \
+    hls_thread_local rf_fifo_t lane_rf##l;                                                         \
+    hls_thread_local masks_fifo_t masks##l;                                                        \
+    hls_thread_local tok_fifo_t tok##l;                                                            \
+    hls_thread_local hit_fifo_t hit##l;                                                            \
+    hls_thread_local res_fifo_t res##l;
+#define LANE_TASKS(l)                                                                              \
+    hls_thread_local hls::task t_mg##l(bitap_maskgen, hdr_mg##l, lane_rd##l, hdr_ss##l, masks##l); \
+    hls_thread_local hls::task t_ss##l(bitap_stepseq, hdr_ss##l, masks##l, lane_rf##l, hdr_tr##l,  \
+                                       tok##l);                                                    \
+    hls_thread_local hls::task t_ln##l(LANE_FN, tok##l, hit##l);                                   \
+    hls_thread_local hls::task t_tr##l(bitap_tracker, hdr_tr##l, hit##l, res##l);
+#define DISP_ARGS(l) , hdr_mg##l, lane_rd##l, lane_rf##l
+#define COLL_ARGS(l) , res##l
 
 void bitap_kernel(hls::stream<word_t>& s_cmd, const word_t* m_rd, word_t* m_wr,
                   hls::stream<word_t>& s_done) {
@@ -60,28 +66,13 @@ void bitap_kernel(hls::stream<word_t>& s_cmd, const word_t* m_rd, word_t* m_wr,
     hls_thread_local frame_fifo_t rd_cmd, rd_data, wr_data;
     hls_thread_local hls::stream<word_t, 2 * BitapDesc::nwords<MEM_DW>()> wr_done;
     hls_thread_local desc_fifo_t desc_c;
-    hls_thread_local hdr_fifo_t hdr_mg[NL], hdr_ss[NL], hdr_tr[NL];
-    hls_thread_local rd_fifo_t lane_rd[NL];
-    hls_thread_local rf_fifo_t lane_rf[NL];
-    hls_thread_local masks_fifo_t masks[NL];
-    hls_thread_local tok_fifo_t tok[NL];
-    hls_thread_local hit_fifo_t hit[NL];
-    hls_thread_local res_fifo_t res[NL];
+    LANES(LANE_FIFOS)
 
     hls_thread_local hls::task t_ctrl(bitap_control, s_cmd, rd_cmd);
     hls_thread_local hls::task t_rd(mem_r_stream_framed_task<MEM_DW>, rd_cmd, m_rd, rd_data);
-    hls_thread_local hls::task t_disp(bitap_dispatch, rd_data, desc_c, hdr_mg, lane_rd, lane_rf);
-    BITAP_LANE(0)
-#if BITAP_L > 1
-    BITAP_LANE(1)
-#endif
-#if BITAP_L > 2
-    BITAP_LANE(2)
-#endif
-#if BITAP_L > 3
-    BITAP_LANE(3)
-#endif
-    hls_thread_local hls::task t_coll(bitap_collect, desc_c, res, wr_data);
+    hls_thread_local hls::task t_disp(bitap_dispatch, rd_data, desc_c LANES(DISP_ARGS));
+    LANES(LANE_TASKS)
+    hls_thread_local hls::task t_coll(bitap_collect, desc_c, wr_data LANES(COLL_ARGS));
     hls_thread_local hls::task t_wr(mem_w_stream_framed_done_task<MEM_DW, BitapDesc::nwords<MEM_DW>()>,
                                     wr_data, m_wr, wr_done);
     hls_thread_local hls::task t_resp(bitap_response, wr_done, s_done);

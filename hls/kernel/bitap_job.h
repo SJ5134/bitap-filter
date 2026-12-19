@@ -41,24 +41,29 @@ static void bitap_control(hls::stream<word_t>& s_cmd, frame_fifo_t& rd_cmd) {
 // that gets pairs this batch gets a LaneHdr; then each 16-word record becomes a 256-bit read (to the
 // lane's Mask Generator) and a 256-bit reference (to its Step Sequencer), pair p to lane p mod L.
 // One record word per cycle.
-static void bitap_dispatch(frame_fifo_t& rd_data, desc_fifo_t& desc_c, hdr_fifo_t hdr_mg[NL],
-                           rd_fifo_t lane_rd[NL], rf_fifo_t lane_rf[NL]) {
+#define DISP_PARAMS(l) , hdr_fifo_t& hdr_mg##l, rd_fifo_t& lane_rd##l, rf_fifo_t& lane_rf##l
+#define DISP_HDR(l)                                                                                \
+    if (np > (ap_uint<32>)l) {                                                                     \
+        h.lane_pairs = (np + (NL - 1 - l)) / NL;                                                   \
+        hdr_mg##l.write(LaneHdr::pack_to_uint(h));                                                 \
+    }
+#define DISP_PUT(l)                                                                                \
+    case l:                                                                                        \
+        lane_rd##l.write(rd);                                                                      \
+        lane_rf##l.write(rf);                                                                      \
+        break;
+
+static void bitap_dispatch(frame_fifo_t& rd_data, desc_fifo_t& desc_c LANES(DISP_PARAMS)) {
     BitapDesc d;
     d.read_framed_stream<MEM_DW>(rd_data);
     d.write_stream<MEM_DW>(desc_c);
     const ap_uint<32> np = d.num_pairs;
 
-HDRS:
-    for (int l = 0; l < NL; l++) {
-        if (np > (ap_uint<32>)l) {
-            LaneHdr h;
-            h.m = d.m;
-            h.n = d.n;
-            h.K = d.K;
-            h.lane_pairs = (np + (NL - 1 - l)) / NL;
-            hdr_mg[l].write(LaneHdr::pack_to_uint(h));
-        }
-    }
+    LaneHdr h;
+    h.m = d.m;
+    h.n = d.n;
+    h.K = d.K;
+    LANES(DISP_HDR)
 
     ap_uint<512> buf = 0;               // record words shift in from the top: word 0 ends at [31:0]
     int lane = 0;
@@ -71,8 +76,8 @@ WORDS:
         const word_t x = streamutils::read_boundary_word<frame_t, MEM_DW>(rd_data, last);
         buf = ((ap_uint<512>)x << 480) | (buf >> 32);
         if (w.range(3, 0) == PAIR_WORDS - 1) {
-            lane_rd[lane].write(buf.range(255, 0));
-            lane_rf[lane].write(buf.range(511, 256));
+            const seq_t rd = buf.range(255, 0), rf = buf.range(511, 256);
+            switch (lane) { LANES(DISP_PUT) default: break; }
             lane = (lane == NL - 1) ? 0 : lane + 1;
         }
     }
@@ -80,7 +85,13 @@ WORDS:
 
 // Result Collector: frames the write, [MemWCmd(fwd_bursts = 1) | desc | result words], taking pair
 // p's result from lane p mod L -- the order the Dispatcher dealt them, so no reorder buffer.
-static void bitap_collect(desc_fifo_t& desc_c, res_fifo_t res[NL], frame_fifo_t& wr_data) {
+#define COLL_PARAMS(l) , res_fifo_t& res##l
+#define COLL_GET(l)                                                                                \
+    case l:                                                                                        \
+        r = res##l.read();                                                                         \
+        break;
+
+static void bitap_collect(desc_fifo_t& desc_c, frame_fifo_t& wr_data LANES(COLL_PARAMS)) {
     BitapDesc d;
     d.read_stream<MEM_DW>(desc_c);
     const ap_uint<32> np = d.num_pairs;
@@ -95,7 +106,8 @@ RESULTS:
     for (ap_uint<32> p = 0; p < np; p++) {
 #pragma HLS PIPELINE II=1
 #pragma HLS LOOP_TRIPCOUNT min=1 max=1000
-        const word_t r = res[lane].read();
+        word_t r = 0;
+        switch (lane) { LANES(COLL_GET) default: break; }
         streamutils::write_boundary_word<frame_t, MEM_DW>(wr_data, r, p == np - 1);
         lane = (lane == NL - 1) ? 0 : lane + 1;
     }

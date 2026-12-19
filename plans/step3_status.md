@@ -41,8 +41,10 @@ python hls/bitap_build.py --lane rtl --lanes 4 --set corner --set rand10k --xsi-
 python hls/timing_sim.py hls_L4 rtl_L4                               # eval/timing_sim.md
 ```
 
-1. Vitis csim (one lane, then four). Things Vitis may object to that g++ cannot see: arrays of
-   `hls::stream` passed to a task (`bitap_dispatch`, `bitap_collect`); the `do/while` lane loop.
+1. Vitis csim (one lane, then four): **passes** (12-19, ecs04, 4 lanes, corner and rand10k).
+   Synthesis first stopped at HLS 214-389 ("hls::task should be launched only in dataflow region"):
+   the top built arrays of `hls::stream`. Every per-lane FIFO is now a separately named variable,
+   expanded for lanes 0..L-1 by `LANES(X)`, as `hist_pipeline` declares its FIFOs.
 2. Synthesis: check every loop reaches II = 1 (`WORDS`, `PAIRS`, `STEPS`, `TOKENS`, `HITS`,
    `RESULTS`); the HLS lane's `TOKENS` is the long path (8 levels in a cycle).
 3. XSI on corner and rand10k (the plan's 10k), refused jobs and queued jobs come with the sets;

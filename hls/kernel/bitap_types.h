@@ -41,8 +41,7 @@ static const int HIT_FOUND = 7, HIT_D = 8, HIT_LAST = 11;
 
 // FIFOs. Every one has an explicit depth, which is the depth it gets in hardware (and in the
 // host-compiled C simulation, hls/host_sim/, which blocks a writer on a full FIFO so a depth that
-// could deadlock shows up there too). Functions that take a whole array of lane FIFOs name its
-// exact type. BITAP_UNBOUNDED_FIFOS (tb_lane_tasks.cpp only, which calls the tasks one after another
+// could deadlock shows up there too). BITAP_UNBOUNDED_FIFOS (tb_lane_tasks.cpp only, which calls the tasks one after another
 // in one thread) drops the depths.
 #ifdef BITAP_UNBOUNDED_FIFOS
 #define BITAP_FIFO(T, D) hls::stream<T>
@@ -59,6 +58,21 @@ typedef BITAP_FIFO(masks_t, 2) masks_fifo_t;   // Mask Generator -> Step Sequenc
 typedef BITAP_FIFO(tok_t, 4) tok_fifo_t;     // Step Sequencer -> lane
 typedef BITAP_FIFO(hit_t, 16) hit_fifo_t;     // lane -> Match Tracker
 typedef BITAP_FIFO(word_t, 4) res_fifo_t;     // Match Tracker -> Collector: one result word per pair
+
+// Per-lane code is written once and expanded for lanes 0..L-1 by LANES(X): every per-lane FIFO is a
+// separately named variable (hdr_mg0, hdr_mg1, ...), never an array, because Vitis does not treat a
+// top function that builds arrays of hls::stream as a task region (HLS 214-389).
+#if BITAP_L == 1
+#define LANES(X) X(0)
+#elif BITAP_L == 2
+#define LANES(X) X(0) X(1)
+#elif BITAP_L == 3
+#define LANES(X) X(0) X(1) X(2)
+#elif BITAP_L == 4
+#define LANES(X) X(0) X(1) X(2) X(3)
+#else
+#error "BITAP_L must be 1..4"
+#endif
 
 // The lanes. LANE_RTL picks which one each lane task runs; the RTL lane is a Vitis RTL blackbox
 // (hls/lane_rtl/), whose C body (bitap_lane_rtl.cpp) C simulation runs. Vitis refuses the blackbox
