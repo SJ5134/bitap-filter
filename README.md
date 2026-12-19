@@ -13,15 +13,16 @@ than K edits are rejected before the expensive alignment step. The target is the
     `docs/interfaces.md` (step 1, [plans/step1_status.md](plans/step1_status.md));
   - the RTL systolic lane, verified in xsim and implemented on the K26 (step 2);
   - the RTL lane proven as a Vitis HLS blackbox under csim, synthesis and XSI;
-  - the four-lane HLS kernel `bitap_kernel` with the HLS lane and the `LANE_RTL` switch, passing
-    C simulation on a host model of its task network (step 3,
-    [plans/step3_status.md](plans/step3_status.md));
+  - the four-lane HLS kernel `bitap_kernel` with the HLS lane and the `LANE_RTL` switch, through
+    Vitis csim, synthesis and XSI on the corner set and 10k pairs: 17.1 cycles per pair at
+    n = 64 and 32.0 at n = 128 (step 3, [plans/step3_status.md](plans/step3_status.md));
   - the whole board path built and checked in simulation: memory-mapped top, block design,
     bitstream and host code. It runs a stand-in kernel with the final external interface
     (step 4).
 - **Not yet done:**
-  - the kernel through Vitis csim, synthesis and XSI (step 3; needs the ecs server);
-  - runs on the board.
+  - the kernel with the RTL lane (`LANE_RTL`) under XSI (step 4);
+  - runs on the board;
+  - the lane comparison and `results.md` (step 5).
 
 Each section below says which parts are built and which are still planned.
 
@@ -287,8 +288,8 @@ built on the plan's golden model:
 | Batch golden | `python board/bitap_jobs.py --selftest` | the NumPy batch golden against the scalar golden | pass |
 | Golden model | [model/test_bitap.py](model/test_bitap.py), `pytest model/` | edlib on 30,000 random pairs and every corner pair (dist, pass, leftmost start); token/hit layouts vs `bitap_pkg.sv` and the schema; packing vs `bitap_jobs.py`; the vector files against each other | **pass** (12-19) |
 | HLS lane tasks | `hls/bitap_build.py --through lanecheck` ([tb_lane_tasks.cpp](hls/kernel/tb_lane_tasks.cpp)) | Mask Generator → Step Sequencer → lane → Match Tracker: every token, hit word and result against `tokens.hex`, `rdump.txt`, `expected.hex`; HLS lane and the RTL lane's C model | **pass**, bit-identical, corner, rand1k, rand10k (12-19, g++) |
-| HLS kernel, C simulation | [tb_bitap_kernel.cpp](hls/kernel/tb_bitap_kernel.cpp) via `hls/bitap_build.py --through verify_csim` | every result word, untouched memory, one response per batch, all commands queued at once; 1 and 4 lanes, HLS lane and the RTL lane's C model | **pass** on corner, rand1k, rand10k, `bj:corner`, `bj:perf_small` under [hls/host_sim/](hls/host_sim/) (g++, FIFOs at their depths) (12-19); **Vitis csim not run yet** |
-| HLS kernel, synthesis and XSI | `hls/bitap_build.py` (XSI through `board/bitap/mm_build.py`) | as the bring-up kernel's rows, on corner and rand10k | **not run yet** (needs the ecs server) |
+| HLS kernel, C simulation | [tb_bitap_kernel.cpp](hls/kernel/tb_bitap_kernel.cpp) via `hls/bitap_build.py --through verify_csim` | every result word, untouched memory, one response per batch, all commands queued at once; 1 and 4 lanes, HLS lane and the RTL lane's C model | **pass** on corner, rand1k, rand10k, `bj:corner`, `bj:perf_small` under [hls/host_sim/](hls/host_sim/) (g++, FIFOs at their depths); **pass** under Vitis csim, 4 lanes, corner and rand10k (12-19, ecs04) |
+| HLS kernel, synthesis and XSI | `hls/bitap_build.py` (XSI through `board/bitap/mm_build.py`) | as the bring-up kernel's rows: the kernel alone, and inside `bitap_mmqueue.v` with commands back to back and 2,000 cycles apart | **pass**, 4 lanes, HLS lane: corner, rand10k, `bj:perf_small` (12-19) |
 | Board | [board/bitap_host.py](board/bitap_host.py) on the KV260 | corner, rand10k, rand100k; pairs/s | **not run yet** ([board/README.md](board/README.md)) |
 
 ## 6. Results and comparison with the goals
@@ -325,6 +326,7 @@ builder dominates the estimate.
 |---|---|---|---|---|---|
 | Bring-up kernel | perf_small, 2 × 2,000 pairs at `n = 64` and 2 × 2,000 at `n = 128`, `K` = 0 and 7 | 960,251 | **88** at `n = 64`, **152** at `n = 128` (`n + 24`, the same for any `K`) | 1.14 M / 0.66 M | `build/bringup_xsi_more.log`; [board/bringup/README.md](board/bringup/README.md) |
 | RTL lane | `full` mode | | 1 token per cycle, latency 11 | | `tb_bitap_lane.sv` |
+| **Kernel, 4 lanes, HLS lane** | perf_small, as above | 196,175 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
 
 The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
 16-cycle `LOAD`, the mask build and the `n`-cycle `STEP` loop one after another for each pair.
@@ -338,9 +340,9 @@ cycles per pair.
 | Clock | 100 MHz | the whole overlay closes at 100 MHz (WNS +3.468 ns); the RTL lane alone reaches 315.8 MHz | met for everything built |
 | Lane throughput | II = 1 | the RTL lane reads every cycle (`full` mode); the HLS `STEP` loop reaches II = 1 | met |
 | Lane latency | ≤ 12 | 11 cycles, fixed | met |
-| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | four-lane kernel not built yet; the one-task stand-in gives 88 / 152 | **open**: step 3, then step 4 on the board |
+| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI (four lanes, HLS lane); the one-task stand-in gives 88 / 152 | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); board pending |
 | Resources | fits the K26 at 100 MHz | one RTL lane is 1,272 LUTs, so four are about 5,100 (an estimate). The stand-in overlay uses 11.6% of LUTs | on track |
-| Correctness | corner + 10k, one response per batch | corner and rand1k pass at every level built (RTL, HLS blackbox, kernel, memory-mapped top, mock board); 10k waits on step 3's kernel | partly met |
+| Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top; corner and rand1k pass at every other level built | met in simulation; board pending |
 
 ## 7. Reproducing the results
 
@@ -392,8 +394,8 @@ Planned, from step 5: `results.md`.
 
 From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
 - **Step 1:** done. The RTL tests should rerun on `vectors/` (`verif/rtl/run_all.sh`).
-- **Step 3:** the kernel through Vitis csim, synthesis and XSI on the corner set and 10k pairs,
-  then cycle timing from XSI (`hls/timing_sim.py` → `eval/timing_sim.md`).
+- **Step 3:** done for the HLS lane (Vitis csim, synthesis, XSI on corner and 10k,
+  `eval/timing_sim.md`). Post-synthesis LUT/FF/fmax of the kernel still to record.
 - **Step 4:** swap in the RTL lane (`LANE_RTL`) and rerun XSI. Then build the overlay, run it on
   the KV260 for correctness and pairs/s (n ∈ {64, 128}, K ∈ {0, 7}), run the A53 software
   baseline, and write `eval/board_results.md` and `eval/board_impl.md`
