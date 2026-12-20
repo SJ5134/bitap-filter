@@ -25,19 +25,23 @@ than K edits are rejected before the expensive alignment step. The target is the
   - the whole board path built and checked in simulation: memory-mapped top, block design,
     bitstream and host code. The bitstream so far holds a stand-in kernel with the final external
     interface (step 4).
+  - [results.md](results.md): the graded summary (interface, design, targets with PASS/FAIL,
+    verification, assumptions, open items, run history), with plots in `eval/plots/` (step 5).
 - **Not yet done:**
   - the bitstream with the real kernel, and runs on the board, including the A53 baseline
     (step 4);
-  - the lane comparison write-up and `results.md` (step 5).
+  - the HLS lane alone out of context, which completes the lane comparison
+    (`eval/ooc/hls_lane_ooc.py` → `eval/lane_compare.md`, step 5).
 
 Each section below says which parts are built and which are still planned.
 
 **Read first:**
-1. This page.
-2. [plans/initial_plan.md](plans/initial_plan.md): the IP definition, the full architecture and
+1. [results.md](results.md): the results, each with the file it comes from.
+2. This page.
+3. [plans/initial_plan.md](plans/initial_plan.md): the IP definition, the full architecture and
    the interface tables.
-3. [docs/interfaces.md](docs/interfaces.md): every interface and message, as agreed.
-4. [rtl/README.md](rtl/README.md) and [hls/lane_rtl/README.md](hls/lane_rtl/README.md): the RTL
+4. [docs/interfaces.md](docs/interfaces.md): every interface and message, as agreed.
+5. [rtl/README.md](rtl/README.md) and [hls/lane_rtl/README.md](hls/lane_rtl/README.md): the RTL
    lane, and how it enters the kernel.
 
 ## Contents
@@ -438,6 +442,8 @@ the Python scripts with that environment's Python. On the ecs servers, also
 | XSI timing → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after the two runs above) | |
 | Both kernels out of context at 100 MHz → `eval/kernel_ooc.md` | `eval/ooc/run_kernel_ooc.sh hls_L4 rtl_L4` (after the two runs above) | `KERNEL_OOC` lines with WNS ≥ 0 |
 | Software baseline (A53, x86) | `python3 eval/baseline/bitap_baseline.py --pairs 100000` | `BASELINE: PASS` |
+| HLS lane alone vs RTL lane (step 5) | `python eval/ooc/hls_lane_ooc.py` (Vitis + Vivado; 10, 5, 4 ns) | `eval/lane_compare.md` |
+| Plots and evidence for `results.md` | `python eval/make_plots.py`; `python eval/collect_evidence.py` | `eval/plots/*.png`; `eval/evidence/` |
 | Kernel inside the memory-mapped top | `python board/bitap/mm_build.py --verilog <syn/verilog> --top <top> --set corner` | `mm_build: PASSED` |
 | Host code against a simulated board | `python board/bitap/mock_board.py` | `BOARD BITAP: PASS` |
 | Overlay (XSI gate, then bitstream) | `board/bitap/build_overlay.sh [<syn/verilog> <top>]` | timing met |
@@ -485,7 +491,10 @@ and stops at the first failure:
 | [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI) | |
 | [slides/](slides/) | the plan presentation and its talking points | |
 
-Planned, from step 5: `results.md`.
+| [results.md](results.md) | the graded summary | |
+| [eval/plots/](eval/plots/) | the figures of `results.md`, from the tables in `eval/` | [eval/make_plots.py](eval/make_plots.py) |
+| [eval/ooc/hls_lane_ooc.py](eval/ooc/hls_lane_ooc.py) | the HLS lane alone out of context at 10/5/4 ns, against the RTL lane | → [eval/lane_compare.md](eval/lane_compare.md) |
+| [eval/evidence/](eval/evidence/) | the raw reports behind `results.md` (summaries, synthesis and post-route reports), copied from `build/` | [eval/collect_evidence.py](eval/collect_evidence.py) |
 
 ## 9. Open items
 
@@ -497,10 +506,9 @@ From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
   the overlay from `rtl_L4`, run it on the KV260 for correctness and pairs/s (n ∈ {64, 128},
   K ∈ {0, 7}), run the A53 software baseline, and write `eval/board_results.md` and
   `eval/board_impl.md` ([plans/step4_status.md](plans/step4_status.md) has the runbook).
-- **Step 5:** write up the comparison of the HLS one-cycle lane with the RTL systolic lane. The
-  in-kernel numbers at 100 MHz are in `eval/kernel_ooc.md`; the plan's per-lane LUT, FF and fmax at
-  K = 7 still needs the HLS lane alone out of context (`hls/run.tcl`, stage `lane_synth`). Then
-  `results.md`.
+- **Step 5:** `results.md` and its plots are written. Left: the HLS lane alone out of context
+  (`python eval/ooc/hls_lane_ooc.py`, then `python eval/make_plots.py`), the evidence copy
+  (`python eval/collect_evidence.py`), the board numbers when they exist, and the fresh-clone check.
 - **Resource budget:** set a per-design number tighter than "fits the K26".
 
 ## 10. Credits
