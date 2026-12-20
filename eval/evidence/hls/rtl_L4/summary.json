@@ -1,0 +1,35 @@
+{
+ "variant": "rtl_L4",
+ "top": "bitap_kernel",
+ "sim": "vitis",
+ "sets": [
+  "corner",
+  "rand10k"
+ ],
+ "lanecheck": {
+  "corner": {
+   "tokens": 12787,
+   "passed": true,
+   "failures": []
+  },
+  "rand10k": {
+   "tokens": 630160,
+   "passed": true,
+   "failures": []
+  }
+ },
+ "csim": {
+  "corner": {
+   "jobs": 81,
+   "pairs": 198,
+   "passed": true,
+   "failures": []
+  },
+  "rand10k": {
+   "jobs": 500,
+   "pairs": 10000,
+   "passed": true,
+   "failures": []
+  }
+ }
+}

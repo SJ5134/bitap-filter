@@ -1,0 +1,57 @@
+{
+ "host": "ecs04.poly.edu",
+ "machine": "x86_64",
+ "processor": "x86_64",
+ "python": "3.12.16",
+ "numpy": "2.5.4",
+ "pairs_per_point": 100000,
+ "c_baseline": true,
+ "points": [
+  {
+   "m": 64,
+   "n": 64,
+   "K": 0,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 165364.5701969529,
+   "c_pairs_per_s": 1648130.0,
+   "c_correct": true,
+   "edlib_pairs_per_s": 377468.44765118376,
+   "edlib_correct": true
+  },
+  {
+   "m": 64,
+   "n": 64,
+   "K": 7,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 56018.57984354627,
+   "c_pairs_per_s": 470595.0,
+   "c_correct": true,
+   "edlib_pairs_per_s": 371000.0325618713,
+   "edlib_correct": true
+  },
+  {
+   "m": 128,
+   "n": 128,
+   "K": 0,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 72588.78864244322,
+   "c_pairs_per_s": 844344.0,
+   "c_correct": true,
+   "edlib_pairs_per_s": 261414.0026739685,
+   "edlib_correct": true
+  },
+  {
+   "m": 128,
+   "n": 128,
+   "K": 7,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 23973.40134852344,
+   "c_pairs_per_s": 228597.0,
+   "c_correct": true,
+   "edlib_pairs_per_s": 247641.33845803858,
+   "edlib_correct": true
+  }
+ ],
+ "cpu_model": "Intel(R) Xeon(R) Gold 6338N CPU @ 2.20GHz",
+ "all_correct": true
+}
