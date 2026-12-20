@@ -1,0 +1,189 @@
+
+
+================================================================
+== Vitis HLS Report for 'bitap_collect_Pipeline_RESULTS'
+================================================================
+* Date:           Sat Dec 19 16:32:38 2026
+
+* Version:        2026.1 (Build 6493734 on Jun 16 2026)
+* Project:        proj
+* Solution:       sol (Vivado IP Flow Target)
+* Product family: zynquplus
+* Target device:  xck26-sfvc784-2LV-c
+
+
+================================================================
+== Performance Estimates
+================================================================
++ Timing: 
+    * Summary: 
+    +--------+----------+----------+------------+
+    |  Clock |  Target  | Estimated| Uncertainty|
+    +--------+----------+----------+------------+
+    |ap_clk  |  10.00 ns|  3.736 ns|     2.70 ns|
+    +--------+----------+----------+------------+
+
++ Latency: 
+    * Summary: 
+    +---------+---------+-----------+-----------+-----+-----+-------------------+
+    |  Latency (cycles) |   Latency (absolute)  |  Interval |      Pipeline     |
+    |   min   |   max   |    min    |    max    | min | max |        Type       |
+    +---------+---------+-----------+-----------+-----+-----+-------------------+
+    |        3|     1002|  30.000 ns|  10.020 us|    0|    0|  loop pipeline stp|
+    +---------+---------+-----------+-----------+-----+-----+-------------------+
+
+    + Detail: 
+        * Instance: 
+        N/A
+
+        * Loop: 
+        +-----------+---------+---------+----------+-----------+-----------+----------+----------+
+        |           |  Latency (cycles) | Iteration|  Initiation Interval  |   Trip   |          |
+        | Loop Name |   min   |   max   |  Latency |  achieved |   target  |   Count  | Pipelined|
+        +-----------+---------+---------+----------+-----------+-----------+----------+----------+
+        |- RESULTS  |        1|     1000|         2|          1|          1|  1 ~ 1000|       yes|
+        +-----------+---------+---------+----------+-----------+-----------+----------+----------+
+
+
+
+================================================================
+== Utilization Estimates
+================================================================
+* Summary: 
++-----------------+---------+------+--------+--------+-----+
+|       Name      | BRAM_18K|  DSP |   FF   |   LUT  | URAM|
++-----------------+---------+------+--------+--------+-----+
+|DSP              |        -|     -|       -|       -|    -|
+|Expression       |        -|     -|       0|     246|    -|
+|FIFO             |        -|     -|       -|       -|    -|
+|Instance         |        -|     -|       -|       -|    -|
+|Memory           |        -|     -|       -|       -|    -|
+|Multiplexer      |        -|     -|       0|     125|    -|
+|Register         |        -|     -|     166|       -|    -|
++-----------------+---------+------+--------+--------+-----+
+|Total            |        0|     0|     166|     371|    0|
++-----------------+---------+------+--------+--------+-----+
+|Available        |      288|  1248|  234240|  117120|   64|
++-----------------+---------+------+--------+--------+-----+
+|Utilization (%)  |        0|     0|      ~0|      ~0|    0|
++-----------------+---------+------+--------+--------+-----+
+
++ Detail: 
+    * Instance: 
+    N/A
+
+    * DSP: 
+    N/A
+
+    * Memory: 
+    N/A
+
+    * FIFO: 
+    N/A
+
+    * Expression: 
+    +----------------------------------+----------+----+---+----+------------+------------+
+    |           Variable Name          | Operation| DSP| FF| LUT| Bitwidth P0| Bitwidth P1|
+    +----------------------------------+----------+----+---+----+------------+------------+
+    |add_ln112_fu_180_p2               |         +|   0|  0|  39|          32|           1|
+    |p_fu_147_p2                       |         +|   0|  0|  39|          32|           1|
+    |ap_block_pp0_stage0_01001         |       and|   0|  0|   2|           1|           1|
+    |ap_condition_166                  |       and|   0|  0|   2|           1|           1|
+    |ap_condition_179                  |       and|   0|  0|   2|           1|           1|
+    |ap_predicate_op37_read_state3     |       and|   0|  0|   2|           1|           1|
+    |ap_predicate_op38_read_state3     |       and|   0|  0|   2|           1|           1|
+    |ap_predicate_op39_read_state3     |       and|   0|  0|   2|           1|           1|
+    |ap_predicate_op40_read_state3     |       and|   0|  0|   2|           1|           1|
+    |icmp_ln106_fu_142_p2              |      icmp|   0|  0|  39|          32|          32|
+    |icmp_ln112_fu_174_p2              |      icmp|   0|  0|  39|          32|           2|
+    |last_fu_169_p2                    |      icmp|   0|  0|  40|          33|          33|
+    |ap_block_state3_pp0_stage0_iter2  |        or|   0|  0|   2|           1|           1|
+    |lane_4_fu_186_p3                  |    select|   0|  0|  32|           1|           1|
+    |ap_enable_pp0                     |       xor|   0|  0|   2|           1|           2|
+    +----------------------------------+----------+----+---+----+------------+------------+
+    |Total                             |          |   0|  0| 246|         171|          80|
+    +----------------------------------+----------+----+---+----+------------+------------+
+
+    * Multiplexer: 
+    +----------------------------------+----+-----------+-----+-----------+
+    |               Name               | LUT| Input Size| Bits| Total Bits|
+    +----------------------------------+----+-----------+-----+-----------+
+    |ap_done_int                       |   9|          2|    1|          2|
+    |ap_enable_reg_pp0_iter1           |   9|          2|    1|          2|
+    |ap_enable_reg_pp0_iter2           |   9|          2|    1|          2|
+    |ap_phi_mux_r_5_phi_fu_109_p10     |  26|          5|   32|        160|
+    |ap_phi_reg_pp0_iter2_r_5_reg_105  |   9|          2|   32|         64|
+    |lane_fu_58                        |   9|          2|   32|         64|
+    |p_02_fu_54                        |   9|          2|   32|         64|
+    |res0_blk_n                        |   9|          2|    1|          2|
+    |res1_blk_n                        |   9|          2|    1|          2|
+    |res2_blk_n                        |   9|          2|    1|          2|
+    |res3_blk_n                        |   9|          2|    1|          2|
+    |wr_data_blk_n                     |   9|          2|    1|          2|
+    +----------------------------------+----+-----------+-----+-----------+
+    |Total                             | 125|         27|  136|        368|
+    +----------------------------------+----+-----------+-----+-----------+
+
+    * Register: 
+    +----------------------------------+----+----+-----+-----------+
+    |               Name               | FF | LUT| Bits| Const Bits|
+    +----------------------------------+----+----+-----+-----------+
+    |ap_CS_fsm                         |   1|   0|    1|          0|
+    |ap_done_reg                       |   1|   0|    1|          0|
+    |ap_enable_reg_pp0_iter1           |   1|   0|    1|          0|
+    |ap_enable_reg_pp0_iter2           |   1|   0|    1|          0|
+    |ap_phi_reg_pp0_iter1_r_5_reg_105  |  32|   0|   32|          0|
+    |ap_phi_reg_pp0_iter2_r_5_reg_105  |  32|   0|   32|          0|
+    |icmp_ln106_reg_240                |   1|   0|    1|          0|
+    |lane_3_reg_236                    |  32|   0|   32|          0|
+    |lane_fu_58                        |  32|   0|   32|          0|
+    |last_reg_244                      |   1|   0|    1|          0|
+    |p_02_fu_54                        |  32|   0|   32|          0|
+    +----------------------------------+----+----+-----+-----------+
+    |Total                             | 166|   0|  166|          0|
+    +----------------------------------+----+----+-----+-----------+
+
+
+
+================================================================
+== Interface
+================================================================
+* Summary: 
++------------------------+-----+-----+------------+--------------------------------+--------------+
+|        RTL Ports       | Dir | Bits|  Protocol  |          Source Object         |    C Type    |
++------------------------+-----+-----+------------+--------------------------------+--------------+
+|ap_clk                  |   in|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|ap_rst                  |   in|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|ap_start                |   in|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|ap_done                 |  out|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|ap_idle                 |  out|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|ap_ready                |  out|    1|  ap_ctrl_hs|  bitap_collect_Pipeline_RESULTS|  return value|
+|res3_dout               |   in|   32|     ap_fifo|                            res3|       pointer|
+|res3_empty_n            |   in|    1|     ap_fifo|                            res3|       pointer|
+|res3_read               |  out|    1|     ap_fifo|                            res3|       pointer|
+|res3_num_data_valid     |   in|    3|     ap_fifo|                            res3|       pointer|
+|res3_fifo_cap           |   in|    3|     ap_fifo|                            res3|       pointer|
+|res2_dout               |   in|   32|     ap_fifo|                            res2|       pointer|
+|res2_empty_n            |   in|    1|     ap_fifo|                            res2|       pointer|
+|res2_read               |  out|    1|     ap_fifo|                            res2|       pointer|
+|res2_num_data_valid     |   in|    3|     ap_fifo|                            res2|       pointer|
+|res2_fifo_cap           |   in|    3|     ap_fifo|                            res2|       pointer|
+|res1_dout               |   in|   32|     ap_fifo|                            res1|       pointer|
+|res1_empty_n            |   in|    1|     ap_fifo|                            res1|       pointer|
+|res1_read               |  out|    1|     ap_fifo|                            res1|       pointer|
+|res1_num_data_valid     |   in|    3|     ap_fifo|                            res1|       pointer|
+|res1_fifo_cap           |   in|    3|     ap_fifo|                            res1|       pointer|
+|res0_dout               |   in|   32|     ap_fifo|                            res0|       pointer|
+|res0_empty_n            |   in|    1|     ap_fifo|                            res0|       pointer|
+|res0_read               |  out|    1|     ap_fifo|                            res0|       pointer|
+|res0_num_data_valid     |   in|    3|     ap_fifo|                            res0|       pointer|
+|res0_fifo_cap           |   in|    3|     ap_fifo|                            res0|       pointer|
+|wr_data_din             |  out|   33|     ap_fifo|                         wr_data|       pointer|
+|wr_data_full_n          |   in|    1|     ap_fifo|                         wr_data|       pointer|
+|wr_data_write           |  out|    1|     ap_fifo|                         wr_data|       pointer|
+|wr_data_num_data_valid  |   in|    6|     ap_fifo|                         wr_data|       pointer|
+|wr_data_fifo_cap        |   in|    6|     ap_fifo|                         wr_data|       pointer|
+|w_35                    |   in|   32|     ap_none|                            w_35|        scalar|
+|add_ln111               |   in|   33|     ap_none|                       add_ln111|        scalar|
++------------------------+-----+-----+------------+--------------------------------+--------------+
+

@@ -1,0 +1,39 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date         : Thu Dec 17 22:32:02 2026
+| Host         : ecs04.poly.edu running 64-bit Red Hat Enterprise Linux 9.8 (Plow)
+| Command      : report_utilization -hierarchical -file /home/sg9109/bitap-filter/build/ooc/4ns/post_route_util_hier.rpt
+| Design       : bitap_lane
+| Device       : xck26-sfvc784-2LV-c
+| Speed File   : -2LV
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++------------------+--------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+|     Instance     |          Module          | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | URAM | DSP Blocks |
++------------------+--------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+| bitap_lane       |                    (top) |       1272 |       1256 |       8 |    8 | 3047 |      0 |      0 |    0 |          0 |
+|   (bitap_lane)   |                    (top) |         25 |          9 |       8 |    8 |  174 |      0 |      0 |    0 |          0 |
+|   u_array        |              bitap_array |       1248 |       1248 |       0 |    0 | 2873 |      0 |      0 |    0 |          0 |
+|     g_pe[7].u_pe | bitap_pe__parameterized6 |         44 |         44 |       0 |    0 |  136 |      0 |      0 |    0 |          0 |
+|     g_pe[0].u_pe |                 bitap_pe |        230 |        230 |       0 |    0 |  397 |      0 |      0 |    0 |          0 |
+|     g_pe[1].u_pe | bitap_pe__parameterized0 |        163 |        163 |       0 |    0 |  395 |      0 |      0 |    0 |          0 |
+|     g_pe[2].u_pe | bitap_pe__parameterized1 |        163 |        163 |       0 |    0 |  393 |      0 |      0 |    0 |          0 |
+|     g_pe[3].u_pe | bitap_pe__parameterized2 |        162 |        162 |       0 |    0 |  391 |      0 |      0 |    0 |          0 |
+|     g_pe[4].u_pe | bitap_pe__parameterized3 |        161 |        161 |       0 |    0 |  388 |      0 |      0 |    0 |          0 |
+|     g_pe[5].u_pe | bitap_pe__parameterized4 |        161 |        161 |       0 |    0 |  386 |      0 |      0 |    0 |          0 |
+|     g_pe[6].u_pe | bitap_pe__parameterized5 |        158 |        158 |       0 |    0 |  382 |      0 |      0 |    0 |          0 |
++------------------+--------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

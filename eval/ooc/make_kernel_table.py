@@ -184,7 +184,10 @@ def main() -> None:
           "and `m_axi` interfaces; the memory-mapped queues, the interconnect and the Zynq are not included "
           "(the board overlay has them: `board/README.md`). Reproduce with `eval/ooc/run_kernel_ooc.sh` "
           "after `hls/bitap_build.py` (reports in `build/hls/<variant>/proj/sol/syn/report/` and "
-          "`build/ooc/kernel/<variant>/`).", "",
+          "`build/ooc/kernel/<variant>/`). Committed copies, made by `eval/collect_evidence.py`: "
+          "`eval/evidence/hls/<variant>/` (the kernel's synthesis report, and one report per loop in "
+          "`loops/`) and `eval/evidence/ooc/kernel/<variant>/` (post-route utilization, timing and worst "
+          "paths).", "",
           f"Generated {date.today().isoformat()} by `eval/ooc/make_kernel_table.py`.", "",
           "## Whole kernel", "",
           "| Variant | Lane | HLS estimated clock | HLS LUTs | HLS FFs | HLS BRAM_18K | HLS DSP | "

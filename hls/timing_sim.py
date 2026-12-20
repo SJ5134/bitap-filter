@@ -11,6 +11,12 @@ each response's last word left the memory-mapped queue (the host model reads it 
 cycles per pair for batch k is (cycle_k - cycle_{k-1}) / pairs, for k = 1 from cycle 0, so it
 includes the batch's share of the pipeline's fill. The target is the README's section 4: max(n/L, 16)
 cycles per pair (16 = one 16-word record per cycle on the 32-bit read mover).
+
+Latency per batch comes from the corner set's memory-mapped run with commands 2,000 cycles apart
+(gap2000): from the cycle the host model finished writing a command into qcmd (cmd_sent/cycles.bin)
+to the cycle it finished reading that batch's response from qresp. That is the latency the A53 sees,
+through the queues. The script checks that each response came before the next command, so no batch
+waits behind another.
 """
 from __future__ import annotations
 
@@ -42,6 +48,38 @@ def rows(variant: str):
         prev = c
 
 
+# Corner-set batches for the latency table: (label, test on a vectors/corner/jobs.json entry); the
+# first batch that passes each test is used.
+LAT_CASES = [
+    ("refused (`BAD_PARAMS`)", lambda j: j["status"] != 0),
+    ("empty (`num_pairs` = 0)", lambda j: j["status"] == 0 and j["num_pairs"] == 0),
+    ("1 pair, n = 8", lambda j: j["status"] == 0 and j["num_pairs"] == 1 and j["n"] == 8),
+    ("1 pair, n = 64", lambda j: j["status"] == 0 and j["num_pairs"] == 1 and j["n"] == 64),
+    ("1 pair, n = 128", lambda j: j["status"] == 0 and j["num_pairs"] == 1 and j["n"] == 128),
+    ("2 pairs, n = 128", lambda j: j["status"] == 0 and j["num_pairs"] == 2 and j["n"] == 128),
+    ("5 pairs, n = 128", lambda j: j["status"] == 0 and j["num_pairs"] == 5 and j["n"] == 128),
+    ("17 pairs, n = 96", lambda j: j["status"] == 0 and j["num_pairs"] == 17 and j["n"] == 96),
+]
+
+
+def latencies(variant: str) -> dict:
+    """job_id -> cycles from command written to response read, in the corner set's gap2000 run."""
+    import numpy as np
+    d = ROOT / "build" / "mm" / "bitap_kernel" / f"{variant}-corner"
+    s, c = d / "results" / "summary.json", d / "xsi_mm" / "gap2000" / "cmd_sent" / "cycles.bin"
+    if not (s.exists() and c.exists()):
+        raise SystemExit(f"{d} has no gap2000 run: run hls/bitap_build.py for {variant} with --xsi-set corner")
+    resp = {int(k): v for k, v in json.loads(s.read_text())["mm"]["gap2000"]["resp_cycle_by_job"].items()}
+    cmd = np.fromfile(c, dtype="<u8").tolist()
+    jobs = json.loads((ROOT / "vectors" / "corner" / "jobs.json").read_text())["jobs"]
+    out = {}
+    for k, j in enumerate(jobs):
+        if k + 1 < len(cmd) and resp[j["job_id"]] >= cmd[k + 1]:
+            raise SystemExit(f"{variant}: batch {j['job_id']} overlaps the next command; latency not isolated")
+        out[j["job_id"]] = resp[j["job_id"]] - cmd[k]
+    return out
+
+
 def main() -> None:
     variants = sys.argv[1:] or ["hls_L4"]
     lines = ["# Cycles per pair in XSI", "",
@@ -54,6 +92,30 @@ def main() -> None:
         for r in rows(v):
             lines.append(f"| {r['variant']} | {r['n']} | {r['K']} | {r['cycles']:,} | {r['cpp']:.1f} | "
                          f"{r['target']:.0f} | {r['mpairs']:.2f} | {'yes' if r['passed'] else 'NO'} |")
+    jobs = json.loads((ROOT / "vectors" / "corner" / "jobs.json").read_text())["jobs"]
+    lat = {v: latencies(v) for v in variants}
+    lines += ["", "# Latency per batch in XSI", "",
+              "From the corner set's memory-mapped run with commands 2,000 cycles apart, so each batch runs "
+              "alone: cycles from the host writing the command into `qcmd` to the host reading the "
+              "response from `qresp`, as the A53 will. m and K do not change it. Source: "
+              "`build/mm/bitap_kernel/<variant>-corner/` (`results/summary.json` and "
+              "`xsi_mm/gap2000/cmd_sent/`); the response cycles are also committed in "
+              "`eval/evidence/xsi/<variant>-corner.json`.", "",
+              "| Batch | m | n | K | Pairs | " + " | ".join(f"{v} (cycles)" for v in variants) + " |",
+              "|---|---|---|---|---|" + "---|" * len(variants)]
+    for label, test in LAT_CASES:
+        j = next((j for j in jobs if test(j)), None)
+        if j is None:
+            continue
+        lines.append(f"| {label} | {j['m']} | {j['n']} | {j['K']} | {j['num_pairs']} | "
+                     + " | ".join(f"{lat[v][j['job_id']]:,}" for v in variants) + " |")
+    one = [j for j in jobs if j["status"] == 0 and j["num_pairs"] == 1]
+    for v in variants:
+        offs = sorted({lat[v][j["job_id"]] - j["n"] for j in one})
+        if len(offs) == 1:
+            lines.append("")
+            lines.append(f"{v}: one pair takes {offs[0]} + n cycles, on every one-pair batch of the corner set "
+                         f"({len(one)} batches).")
     out = ROOT / "eval" / "timing_sim.md"
     out.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

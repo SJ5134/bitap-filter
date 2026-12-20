@@ -1,0 +1,77 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date         : Sat Dec 19 16:49:29 2026
+| Host         : ecs04.poly.edu running 64-bit Red Hat Enterprise Linux 9.8 (Plow)
+| Command      : report_utilization -hierarchical -hierarchical_depth 1 -file /home/sg9109/bitap-filter/build/ooc/kernel/hls_L4/post_route_util_hier.rpt
+| Design       : bitap_kernel
+| Device       : xck26-sfvc784-2LV-c
+| Speed File   : -2LV
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-----------------------------------------+---------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+|                 Instance                |                       Module                      | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | URAM | DSP Blocks |
++-----------------------------------------+---------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+| bitap_kernel                            |                                             (top) |      29587 |      28088 |      66 | 1433 | 20464 |      0 |      1 |    0 |         16 |
+|   (bitap_kernel)                        |                                             (top) |          0 |          0 |       0 |    0 |     0 |      0 |      0 |    0 |          0 |
+|   bitap_collect_U0                      |                        bitap_kernel_bitap_collect |        249 |        249 |       0 |    0 |   299 |      0 |      0 |    0 |          0 |
+|   bitap_control_U0                      |                        bitap_kernel_bitap_control |        140 |        140 |       0 |    0 |   229 |      0 |      0 |    0 |          0 |
+|   bitap_dispatch_U0                     |                       bitap_kernel_bitap_dispatch |        165 |        165 |       0 |    0 |   803 |      0 |      0 |    0 |          0 |
+|   bitap_lane_hls_11_U0                  |                    bitap_kernel_bitap_lane_hls_11 |       1825 |       1825 |       0 |    0 |  1009 |      0 |      0 |    0 |          0 |
+|   bitap_lane_hls_3_U0                   |                     bitap_kernel_bitap_lane_hls_3 |       1811 |       1811 |       0 |    0 |  1009 |      0 |      0 |    0 |          0 |
+|   bitap_lane_hls_7_U0                   |                     bitap_kernel_bitap_lane_hls_7 |       1811 |       1811 |       0 |    0 |  1009 |      0 |      0 |    0 |          0 |
+|   bitap_lane_hls_U0                     |                       bitap_kernel_bitap_lane_hls |       1826 |       1826 |       0 |    0 |  1009 |      0 |      0 |    0 |          0 |
+|   bitap_maskgen_1_U0                    |                      bitap_kernel_bitap_maskgen_1 |       1361 |       1361 |       0 |    0 |   271 |      0 |      0 |    0 |          0 |
+|   bitap_maskgen_5_U0                    |                      bitap_kernel_bitap_maskgen_5 |       1361 |       1361 |       0 |    0 |   271 |      0 |      0 |    0 |          0 |
+|   bitap_maskgen_9_U0                    |                      bitap_kernel_bitap_maskgen_9 |       1362 |       1362 |       0 |    0 |   271 |      0 |      0 |    0 |          0 |
+|   bitap_maskgen_U0                      |                        bitap_kernel_bitap_maskgen |       1362 |       1362 |       0 |    0 |   258 |      0 |      0 |    0 |          0 |
+|   bitap_response_U0                     |                       bitap_kernel_bitap_response |         46 |         46 |       0 |    0 |    74 |      0 |      0 |    0 |          0 |
+|   bitap_stepseq_10_U0                   |                     bitap_kernel_bitap_stepseq_10 |        248 |        248 |       0 |    0 |   891 |      0 |      0 |    0 |          2 |
+|   bitap_stepseq_2_U0                    |                      bitap_kernel_bitap_stepseq_2 |        248 |        248 |       0 |    0 |   891 |      0 |      0 |    0 |          2 |
+|   bitap_stepseq_6_U0                    |                      bitap_kernel_bitap_stepseq_6 |        248 |        248 |       0 |    0 |   891 |      0 |      0 |    0 |          2 |
+|   bitap_stepseq_U0                      |                        bitap_kernel_bitap_stepseq |        248 |        248 |       0 |    0 |   891 |      0 |      0 |    0 |          2 |
+|   bitap_tracker_12_U0                   |                     bitap_kernel_bitap_tracker_12 |         56 |         56 |       0 |    0 |   101 |      0 |      0 |    0 |          2 |
+|   bitap_tracker_4_U0                    |                      bitap_kernel_bitap_tracker_4 |         56 |         56 |       0 |    0 |   101 |      0 |      0 |    0 |          2 |
+|   bitap_tracker_8_U0                    |                      bitap_kernel_bitap_tracker_8 |         56 |         56 |       0 |    0 |   101 |      0 |      0 |    0 |          2 |
+|   bitap_tracker_U0                      |                        bitap_kernel_bitap_tracker |         57 |         57 |       0 |    0 |   101 |      0 |      0 |    0 |          2 |
+|   gmem0_m_axi_U                         |                          bitap_kernel_gmem0_m_axi |        487 |        439 |       0 |   48 |   842 |      0 |      1 |    0 |          0 |
+|   gmem1_m_axi_U                         |                          bitap_kernel_gmem1_m_axi |        705 |        582 |       6 |  117 |  1144 |      0 |      0 |    0 |          0 |
+|   hdr_tr0_U                             |                      bitap_kernel_fifo_w52_d4_S_7 |         51 |         19 |       0 |   32 |     7 |      0 |      0 |    0 |          0 |
+|   hdr_tr1_U                             |                      bitap_kernel_fifo_w52_d4_S_8 |         51 |         19 |       0 |   32 |     7 |      0 |      0 |    0 |          0 |
+|   hdr_tr2_U                             |                      bitap_kernel_fifo_w52_d4_S_9 |         51 |         19 |       0 |   32 |     7 |      0 |      0 |    0 |          0 |
+|   hdr_tr3_U                             |                     bitap_kernel_fifo_w52_d4_S_10 |         51 |         19 |       0 |   32 |     7 |      0 |      0 |    0 |          0 |
+|   lane_rd0_U                            |                       bitap_kernel_fifo_w256_d2_S |       1673 |       1673 |       0 |    0 |   518 |      0 |      0 |    0 |          0 |
+|   lane_rd1_U                            |                    bitap_kernel_fifo_w256_d2_S_14 |       1673 |       1673 |       0 |    0 |   518 |      0 |      0 |    0 |          0 |
+|   lane_rd2_U                            |                    bitap_kernel_fifo_w256_d2_S_15 |       1673 |       1673 |       0 |    0 |   518 |      0 |      0 |    0 |          0 |
+|   lane_rd3_U                            |                    bitap_kernel_fifo_w256_d2_S_16 |       1672 |       1672 |       0 |    0 |   518 |      0 |      0 |    0 |          0 |
+|   lane_rf0_U                            |                       bitap_kernel_fifo_w256_d4_S |        139 |         11 |       0 |  128 |    13 |      0 |      0 |    0 |          0 |
+|   lane_rf1_U                            |                    bitap_kernel_fifo_w256_d4_S_17 |        140 |         12 |       0 |  128 |    13 |      0 |      0 |    0 |          0 |
+|   lane_rf2_U                            |                    bitap_kernel_fifo_w256_d4_S_18 |        140 |         12 |       0 |  128 |    13 |      0 |      0 |    0 |          0 |
+|   lane_rf3_U                            |                    bitap_kernel_fifo_w256_d4_S_19 |        141 |         13 |       0 |  128 |    13 |      0 |      0 |    0 |          0 |
+|   masks0_U                              |                       bitap_kernel_fifo_w512_d2_S |        265 |        265 |       0 |    0 |  1033 |      0 |      0 |    0 |          0 |
+|   masks1_U                              |                    bitap_kernel_fifo_w512_d2_S_20 |        264 |        264 |       0 |    0 |  1033 |      0 |      0 |    0 |          0 |
+|   masks2_U                              |                    bitap_kernel_fifo_w512_d2_S_21 |        264 |        264 |       0 |    0 |  1033 |      0 |      0 |    0 |          0 |
+|   masks3_U                              |                    bitap_kernel_fifo_w512_d2_S_22 |        265 |        265 |       0 |    0 |  1033 |      0 |      0 |    0 |          0 |
+|   mem_r_stream_framed_task_32_U0        |        bitap_kernel_mem_r_stream_framed_task_32_s |        325 |        325 |       0 |    0 |   344 |      0 |      0 |    0 |          0 |
+|   mem_w_stream_framed_done_task_32_5_U0 | bitap_kernel_mem_w_stream_framed_done_task_32_5_s |        494 |        494 |       0 |    0 |  1016 |      0 |      0 |    0 |          0 |
+|   rd_cmd_U                              |                       bitap_kernel_fifo_w33_d32_A |         78 |         58 |      20 |    0 |    58 |      0 |      0 |    0 |          0 |
+|   rd_data_U                             |                    bitap_kernel_fifo_w33_d32_A_23 |        100 |         80 |      20 |    0 |    58 |      0 |      0 |    0 |          0 |
+|   tok0_U                                |                       bitap_kernel_fifo_w147_d4_S |        846 |        771 |       0 |   75 |     7 |      0 |      0 |    0 |          0 |
+|   tok1_U                                |                    bitap_kernel_fifo_w147_d4_S_27 |        846 |        771 |       0 |   75 |     7 |      0 |      0 |    0 |          0 |
+|   tok2_U                                |                    bitap_kernel_fifo_w147_d4_S_28 |       1028 |        952 |       0 |   76 |     7 |      0 |      0 |    0 |          0 |
+|   tok3_U                                |                    bitap_kernel_fifo_w147_d4_S_29 |       1028 |        952 |       0 |   76 |     7 |      0 |      0 |    0 |          0 |
+|   wr_data_U                             |                    bitap_kernel_fifo_w33_d32_A_30 |         78 |         58 |      20 |    0 |    58 |      0 |      0 |    0 |          0 |
++-----------------------------------------+---------------------------------------------------+------------+------------+---------+------+-------+--------+--------+------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

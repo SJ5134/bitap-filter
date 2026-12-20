@@ -10,7 +10,7 @@ the ecs server (Vivado 2026.1); running needs the board, which Srijan has.
 | 2 | Install the Kria Ubuntu image and Kria-PYNQ | the board, a microSD card, Ethernet (HDMI is optional: the USB-UART console and SSH are enough) | **to do** (section 1) |
 | 2 | Run the pipe-cleaner: the course's `hist_mmqueue` overlay, five histogram jobs checked against NumPy | the board, plus the overlay from section 2 | **to do** (section 3); the overlay is built |
 | 4 | Run the Bitap overlay with the bring-up kernel: corner and 10k sets, pairs/s | the board, plus the overlay from section 5 | **to do** (section 5); the overlay is built and the host code is tested against a mock board |
-| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **to do** (section 6); the kernel passes XSI with both lanes (12-19); the overlay is not built yet |
+| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **to do** (section 6); the overlay is built (12-20) and passes the mock board |
 | 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board | **to do**: `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json` |
 
 Everything else in steps 2 and 4 needs no board, and is done, including the RTL lane inside step 3's
@@ -218,15 +218,20 @@ python board/bitap/report.py impl build/board/bitap/bitap_kernel                
   `bitap_kernel`, so both overlays go to `build/board/bitap/bitap_kernel/`. Building the second
   overwrites the first.
 
-What to expect:
-- **Timing:** the kernel alone, out of context, closes 100 MHz with WNS +2.571 ns in 23,999 LUTs
-  (`eval/kernel_ooc.md`). The bring-up overlay's shell added about 2,900 LUTs to its kernel
-  (section 5), so the whole design should be near 27,000 LUTs (23% of the K26). If timing fails,
-  the worst paths are in `build/board/bitap/bitap_kernel/timing_summary.rpt`. Out of context,
-  the worst path is in the Step Sequencer, not the lane.
-- **Throughput:** XSI gives 17.1 cycles per pair at n = 64 and 32.0 at n = 128, which is 5.86 M and
-  3.12 M pairs/s at 100 MHz (`eval/timing_sim.md`). As in section 5, a board measurement far below
-  that points to the host's polling or buffer handling.
+Build of 2026-12-20 (`eval/board_impl.md`, from `report.py impl`):
+- The XSI gate passes.
+- Timing is met at 100 MHz (WNS +3.727 ns, WHS +0.010 ns).
+- The whole design uses 26,899 CLB LUTs (23.0%), 31,777 CLB registers, 0.5 BRAM tile and 16 DSPs,
+  within the 75% resource budget (README section 4). The kernel is 23,996 LUTs of that, the same
+  as out of context (23,999).
+- `KERNEL` in the overlay directory says `bitap_kernel`.
+- The overlay directory as built passes
+  `board/bitap/mock_board.py --overlay-dir build/board/bitap/bitap_kernel/overlay --set corner --set rand10k --set perf`
+  (`BOARD BITAP: PASS`).
+
+What to expect on the board: XSI gives 17.1 cycles per pair at n = 64 and 32.0 at n = 128, which
+is 5.86 M and 3.12 M pairs/s at 100 MHz (`eval/timing_sim.md`). As in section 5, a board
+measurement far below that points to the host's polling or buffer handling.
 
 **Run (board).** Copy `build/board/bitap/bitap_kernel/overlay` to the board and run it as in
 section 5:
@@ -250,6 +255,6 @@ python3 bitap_host.py --set rand100k                          # if there is time
 | Bitap overlay, bring-up kernel, build of 2026-12-18 | built; 100 MHz met (WNS +3.468 ns); 13,524 LUTs, 9,235 FFs, 0.5 BRAM; passes the mock board |
 | Bring-up overlay on the board (`bitap_host.py`) | to be filled in on the board |
 | Step 3's kernel with the RTL lane (`rtl_L4`), server, 2026-12-19 | passes XSI alone and inside `bitap_mmqueue.v`; out of context 100 MHz met (WNS +2.571 ns), 23,999 LUTs, 28,616 FFs (`eval/kernel_ooc.md`) |
-| Bitap overlay, step 3's kernel | to be built (section 6) |
+| Bitap overlay, step 3's kernel (`rtl_L4`), build of 2026-12-20 | built; 100 MHz met (WNS +3.727 ns); 26,899 LUTs, 31,777 FFs, 0.5 BRAM, 16 DSPs; passes the mock board (`eval/board_impl.md`) |
 | Step 3's kernel on the board (`bitap_host.py`) | to be filled in on the board |
 | A53 baseline | to be filled in on the board |

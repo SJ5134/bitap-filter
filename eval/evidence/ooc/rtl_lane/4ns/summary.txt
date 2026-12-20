@@ -1,0 +1,1 @@
+LANE_OOC period_ns=4 wns_ns=0.833 whs_ns=-0.130 whs_int_ns=0.050 whs_in_ns=-0.130 fmax_mhz=315.8 lut=1336 ff=3047 lutram=17 srl=8 carry=0

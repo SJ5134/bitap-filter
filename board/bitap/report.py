@@ -49,7 +49,9 @@ def impl(work: Path) -> str:
 
 `board/bitap/build_overlay.sh`: `rtl/bitap_mmqueue.v` around the kernel, in the KV260 block design
 (`board/bitap/bd_bitap.tcl`), Vivado 2026.1, `pl_clk0` = 100 MHz. Whole design (PS, SmartConnects,
-adaptor and kernel). Timing: WNS {wns} ns, WHS {whs} ns.
+adaptor and kernel). Timing: WNS {wns} ns, WHS {whs} ns. Reports: `utilization.rpt`,
+`utilization_hier.rpt` and `timing_summary.rpt` in `build/board/bitap/{work.name}/`, committed in
+`eval/evidence/board/{work.name}/` by `eval/collect_evidence.py`.
 
 | Resource | Used | Available | % |
 |---|---|---|---|

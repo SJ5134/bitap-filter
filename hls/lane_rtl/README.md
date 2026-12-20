@@ -49,7 +49,9 @@ python hls/bitap_build.py --sim vitis --lane rtl --lanes 4 --set corner --set ra
 | XSI, inside `rtl/bitap_mmqueue.v` | commands back to back, and 2,000 cycles apart | **pass**, every set |
 | Cycles per pair | `bj:perf_small` | 17.1 at `n = 64`, 32.0 at `n = 128`, the same as the HLS lane ([eval/timing_sim.md](../../eval/timing_sim.md)) |
 
-Source: `build/hls/rtl_L4/results/summary.json` and `build/mm/bitap_kernel/rtl_L4-*/results/summary.json`.
+Source: `build/hls/rtl_L4/results/summary.json` and `build/mm/bitap_kernel/rtl_L4-*/results/summary.json`,
+committed as [eval/evidence/hls/rtl_L4/summary.json](../../eval/evidence/hls/rtl_L4/summary.json) and
+[eval/evidence/xsi/](../../eval/evidence/xsi/) (`rtl_L4-*.json`).
 The one-lane kernel (`rtl_L1`) also synthesizes (12-19). The four-lane kernel's resources and
 timing after implementation are in [eval/kernel_ooc.md](../../eval/kernel_ooc.md).
 

@@ -1,8 +1,8 @@
 # The kernel on the K26: HLS estimate and out-of-context implementation
 
-The whole kernel `bitap_kernel` (`hls/kernel/`), as Vitis HLS 2026.1 synthesized it (`hls/bitap_build.py`), then implemented out of context on `xck26-sfvc784-2LV-c` with Vivado 2026.1 at 100 MHz: synthesis, `opt_design`, `place_design`, `phys_opt_design`, `route_design` (`eval/ooc/kernel_ooc.tcl`). As for the lane alone (`eval/lane_ooc.md`), every port has a 0 ns input or output delay against `ap_clk`. The kernel's ports are its AXI4-Stream and `m_axi` interfaces; the memory-mapped queues, the interconnect and the Zynq are not included (the board overlay has them: `board/README.md`). Reproduce with `eval/ooc/run_kernel_ooc.sh` after `hls/bitap_build.py` (reports in `build/hls/<variant>/proj/sol/syn/report/` and `build/ooc/kernel/<variant>/`).
+The whole kernel `bitap_kernel` (`hls/kernel/`), as Vitis HLS 2026.1 synthesized it (`hls/bitap_build.py`), then implemented out of context on `xck26-sfvc784-2LV-c` with Vivado 2026.1 at 100 MHz: synthesis, `opt_design`, `place_design`, `phys_opt_design`, `route_design` (`eval/ooc/kernel_ooc.tcl`). As for the lane alone (`eval/lane_ooc.md`), every port has a 0 ns input or output delay against `ap_clk`. The kernel's ports are its AXI4-Stream and `m_axi` interfaces; the memory-mapped queues, the interconnect and the Zynq are not included (the board overlay has them: `board/README.md`). Reproduce with `eval/ooc/run_kernel_ooc.sh` after `hls/bitap_build.py` (reports in `build/hls/<variant>/proj/sol/syn/report/` and `build/ooc/kernel/<variant>/`). Committed copies, made by `eval/collect_evidence.py`: `eval/evidence/hls/<variant>/` (the kernel's synthesis report, and one report per loop in `loops/`) and `eval/evidence/ooc/kernel/<variant>/` (post-route utilization, timing and worst paths).
 
-Generated 2026-12-19 by `eval/ooc/make_kernel_table.py`.
+Generated 2026-12-20 by `eval/ooc/make_kernel_table.py`.
 
 ## Whole kernel
 

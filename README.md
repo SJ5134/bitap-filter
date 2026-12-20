@@ -6,7 +6,7 @@ the whole read against some substring of the window, capped at a threshold K. Pa
 than K edits are rejected before the expensive alignment step. The target is the KV260 (K26 SOM,
 `xck26-sfvc784-2LV-c`) with Vitis and Vivado 2026.1.
 
-**Status, Sat 2026-12-19.** The work follows a five-step plan
+**Status, Sun 2026-12-20.** The work follows a five-step plan
 ([plans/execution_plan.md](plans/execution_plan.md)).
 - **Done:**
   - the golden model with its edlib test, the vector sets, the message schema and
@@ -22,16 +22,21 @@ than K edits are rejected before the expensive alignment step. The target is the
     [plans/step4_status.md](plans/step4_status.md));
   - both kernels implemented out of context on the K26 at 100 MHz: 23,999 LUTs (20.5%) with the
     RTL lane, 29,587 (25.3%) with the HLS lane ([eval/kernel_ooc.md](eval/kernel_ooc.md));
-  - the whole board path built and checked in simulation: memory-mapped top, block design,
-    bitstream and host code. The bitstream so far holds a stand-in kernel with the final external
-    interface (step 4).
+  - the whole board path built and checked in simulation: memory-mapped top, block design and
+    host code (step 4);
+  - **the KV260 bitstream with the real kernel** (`rtl_L4`): 100 MHz met (WNS +3.727 ns), 26,899
+    LUTs (23.0% of the K26), within the 75% resource budget; its overlay directory passes the
+    simulated board ([eval/board_impl.md](eval/board_impl.md), step 4);
+  - the lane comparison: both lanes alone at 100, 200 and 250 MHz, and inside the kernel
+    ([eval/lane_compare.md](eval/lane_compare.md), step 5);
+  - the x86 software baseline, latency per batch, and the stage-by-stage time budget
+    ([results.md](results.md), section 3);
   - [results.md](results.md): the graded summary (interface, design, targets with PASS/FAIL,
-    verification, assumptions, open items, run history), with plots in `eval/plots/` (step 5).
+    verification, assumptions, open items, run history), with plots in `eval/plots/` and the
+    reports behind it in `eval/evidence/` (step 5).
 - **Not yet done:**
-  - the bitstream with the real kernel, and runs on the board, including the A53 baseline
-    (step 4);
-  - the HLS lane alone out of context, which completes the lane comparison
-    (`eval/ooc/hls_lane_ooc.py` → `eval/lane_compare.md`, step 5).
+  - runs on the board, including the A53 baseline (step 4);
+  - the fresh-clone check and the `v1.0` tag (Monday).
 
 Each section below says which parts are built and which are still planned.
 
@@ -227,10 +232,11 @@ A compile-time switch, `LANE_RTL`, selects one:
 | | (a) HLS one-cycle lane | (c) RTL systolic lane (chosen) |
 |---|---|---|
 | Structure | all `K+1` levels in one cycle per base: `R[d]` waits on `R[d−1]` in the same cycle | 8 PEs in a chain. PE `d` computes level `d`, one cycle behind PE `d−1`, and forwards `R[d]` and `oldR[d]` to PE `d+1` through registers |
-| Critical path | about `K+1` LUT levels | one LUT level per PE |
+| Critical path | about `K+1` LUT levels in one cycle; at tighter clocks Vitis pipelines it deeper (2 cycles at 100 MHz, 4 at 250 MHz) and keeps II = 1 | one LUT level per PE |
 | Throughput | 1 base per cycle: `TOKENS` reaches II = 1, and the kernel closes 100 MHz (section 6.2) | 1 base per cycle for any `K` |
 | Code | `TOKENS` loop in [bitap_lane_hls.cpp:19-61](hls/kernel/bitap_lane_hls.cpp#L19-L61) | [bitap_pe.sv:89-96](rtl/bitap_pe.sv#L89-L96) (the recurrence), [bitap_array.sv](rtl/bitap_array.sv), [bitap_lane.sv](rtl/bitap_lane.sv) |
-| In the kernel | `hls_L4`: 4 lanes, through csim, synthesis and XSI | `rtl_L4`: 4 lanes, through csim, synthesis and XSI (step 4) |
+| Alone, out of context, best run (section 6.1) | 323.9 MHz; 2,436 LUTs, 1,577 registers | 315.8 MHz; 1,272 LUTs, 3,047 registers |
+| In the kernel | `hls_L4`: 4 lanes, through csim, synthesis and XSI; 2,755 LUTs per lane with its input FIFO | `rtl_L4`: 4 lanes, through csim, synthesis and XSI (step 4); 1,356 LUTs per lane |
 
 The RTL lane comes from the GenASM-N16 systolic array (commit `ab84cfa`), cut down to 128-bit
 vectors, 8 PEs and a single pass, with a hit test on every token
@@ -269,7 +275,9 @@ function(s)", in `build/hls/<variant>/synth.log`). Inside the tasks:
 | Result Collector | `PIPELINE II=1` on `RESULTS` | [bitap_job.h:107](hls/kernel/bitap_job.h#L107) | one result word per cycle |
 | Read / write mover | Waveflow's framed movers (`A2S`, `RELAY`, `S2A`, `BUFF`, `ECHO`) | generated into `build/hls/include/` | AXI4 bursts, one word per cycle |
 
-Every loop reaches II = 1 in both kernels ([eval/kernel_ooc.md](eval/kernel_ooc.md), "Loops").
+Every loop reaches II = 1 in both kernels ([eval/kernel_ooc.md](eval/kernel_ooc.md), "Loops"; the
+synthesis report of each loop is in [eval/evidence/hls/rtl_L4/loops/](eval/evidence/hls/rtl_L4/loops/)
+and [eval/evidence/hls/hls_L4/loops/](eval/evidence/hls/hls_L4/loops/)).
 That sets the throughput: each lane takes `n` cycles per pair, four lanes together `n`/4, and the
 Dispatcher 16 cycles per pair, so the kernel needs max(`n`/4, 16) cycles per pair (section 4).
 
@@ -304,7 +312,7 @@ Two smaller designs tested pieces of the kernel before step 3's kernel existed:
 | Lane throughput | 1 reference base per cycle (II = 1) for any `K ≤ 7`, so `n` cycles per pair per lane | Initial plan, "Bitap Array" |
 | Lane latency | ≤ 12 cycles from token to hit word | Execution plan, "Interfaces" (the ports both lanes share) |
 | Kernel throughput, `L = 4` | max(`n`/4, 16) cycles per pair: 16 at `n = 64`, 32 at `n = 128`, which is 6.25 M and 3.1 M pairs/s at 100 MHz | Derived from the initial plan's numbers: four lanes at `n` cycles per pair each, and a read mover that delivers one 16-word record every 16 cycles on the 32-bit bus. At `n = 64` the two balance; at `n = 128` the lanes are the limit |
-| Resources | The whole design (4 lanes, movers, queue shell) fits the K26 PL at 100 MHz: 117,120 CLB LUTs, 234,240 CLB registers, 144 BRAM tiles, 1,248 DSPs | The target board (KV260). The plans set no tighter budget yet (section 9) |
+| Resource budget | The whole design on the board (4 lanes, movers, queue shell) uses at most **75% of each K26 PL resource**: 87,840 of 117,120 CLB LUTs, 175,680 of 234,240 CLB registers, 108 of 144 BRAM tiles, 936 of 1,248 DSPs | Set by the team on 12-20, as a share of the target board's PL (KV260), so that a quarter of each resource stays free for place and route at 100 MHz |
 | Correctness | every result word equals the golden model's, on the corner set and 10k random pairs; exactly one response per batch, in order | Execution plan, "What the submission must have" |
 
 ## 5. Verification
@@ -344,24 +352,38 @@ output fails. The vectors all come from the golden model
 None of these reports is committed (`build/` is ignored). Each table names the script that
 produces it and the report each number comes from.
 
-### 6.1 RTL lane, out of context on the K26 (Vivado 2026.1, post-route)
+### 6.1 The two lanes alone, out of context on the K26 (Vivado 2026.1, post-route)
 
-From [eval/lane_ooc.md](eval/lane_ooc.md), made by [eval/ooc/run_lane_ooc.sh](eval/ooc/run_lane_ooc.sh).
-Reports: `build/ooc/<period>ns/`.
+The RTL lane: [eval/lane_ooc.md](eval/lane_ooc.md), made by
+[eval/ooc/run_lane_ooc.sh](eval/ooc/run_lane_ooc.sh). The HLS lane, synthesized by Vitis at each
+clock and then implemented the same way: [eval/lane_compare.md](eval/lane_compare.md), made by
+[eval/ooc/hls_lane_ooc.py](eval/ooc/hls_lane_ooc.py). Reports:
+[eval/evidence/ooc/rtl_lane/](eval/evidence/ooc/rtl_lane/) and
+[eval/evidence/ooc/hls_lane/](eval/evidence/ooc/hls_lane/).
 
-| Target | WNS (ns) | Met | fmax (MHz) | CLB LUTs | CLB registers |
-|---|---|---|---|---|---|
-| 100 MHz | +5.759 | yes | 235.8 | 1,272 (1.1%) | 3,047 (1.3%) |
-| 200 MHz | +1.199 | yes | 263.1 | 1,272 | 3,047 |
-| 250 MHz | +0.833 | yes | **315.8** | 1,272 | 3,047 |
+| Target | Lane | WNS (ns) | Met | fmax (MHz) | CLB LUTs | CLB registers |
+|---|---|---|---|---|---|---|
+| 100 MHz | (c) RTL | +5.759 | yes | 235.8 | 1,272 (1.1%) | 3,047 (1.3%) |
+| 100 MHz | (a) HLS | +5.058 | yes | 202.3 | 2,562 | 1,010 |
+| 200 MHz | (c) RTL | +1.199 | yes | 263.1 | 1,272 | 3,047 |
+| 200 MHz | (a) HLS | +1.051 | yes | 253.2 | 2,036 | 1,435 |
+| 250 MHz | (c) RTL | +0.833 | yes | **315.8** | 1,272 | 3,047 |
+| 250 MHz | (a) HLS | +0.913 | yes | **323.9** | 2,436 | 1,577 |
+
+Both lanes reach about 320 MHz. The HLS lane gets there because Vitis pipelines it deeper as the
+clock tightens (its loop's iteration latency is 2, 3 and 4 cycles at the three targets), so its
+register count grows with the clock. The RTL lane is the same circuit at every target. Speed does
+not separate the lanes; area does (section 6.2).
 
 ### 6.2 Implemented designs (Vivado 2026.1, K26, 100 MHz)
 
 | Design | WNS / WHS (ns) | CLB LUTs | CLB registers | BRAM | DSP | Report |
 |---|---|---|---|---|---|---|
-| **Kernel, 4 lanes, RTL lane** (`rtl_L4`), out of context | +2.571 / +0.037 (fmax 134.6 MHz) | **23,999 (20.5%)** | 28,616 (12.2%) | 0.5 | 16 | `build/ooc/kernel/rtl_L4/`, in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
-| **Kernel, 4 lanes, HLS lane** (`hls_L4`), out of context | +2.332 / +0.041 (fmax 130.4 MHz) | **29,587 (25.3%)** | 20,464 (8.7%) | 0.5 | 16 | `build/ooc/kernel/hls_L4/`, in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
-| Bitap overlay with the bring-up kernel (whole PL) | +3.468 / +0.010 | 13,524 (11.6%) | 9,235 (3.9%) | 0.5 | 0 | `build/board/bitap/bitap_bringup/{timing_summary,utilization}.rpt` ([board/README.md](board/README.md) §5) |
+| **Kernel, 4 lanes, RTL lane** (`rtl_L4`), out of context | +2.571 / +0.037 (fmax 134.6 MHz) | **23,999 (20.5%)** | 28,616 (12.2%) | 0.5 | 16 | [eval/evidence/ooc/kernel/rtl_L4/](eval/evidence/ooc/kernel/rtl_L4/), in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
+| **Kernel, 4 lanes, HLS lane** (`hls_L4`), out of context | +2.332 / +0.041 (fmax 130.4 MHz) | **29,587 (25.3%)** | 20,464 (8.7%) | 0.5 | 16 | [eval/evidence/ooc/kernel/hls_L4/](eval/evidence/ooc/kernel/hls_L4/), in [eval/kernel_ooc.md](eval/kernel_ooc.md) |
+| **Bitap overlay with the real kernel** (`rtl_L4`, whole PL) | +3.727 / +0.010 | **26,899 (23.0%)** | 31,777 (13.6%) | 0.5 | 16 | [eval/board_impl.md](eval/board_impl.md); reports in [eval/evidence/board/bitap_kernel/](eval/evidence/board/bitap_kernel/) |
+| of which the kernel | | 23,996 | 28,616 | | 16 | `utilization_hier.rpt`, same directory |
+| Bitap overlay with the bring-up kernel (whole PL) | +3.468 / +0.010 | 13,524 (11.6%) | 9,235 (3.9%) | 0.5 | 0 | [eval/evidence/board/bitap_bringup/](eval/evidence/board/bitap_bringup/) ([board/README.md](board/README.md) §5) |
 | of which the bring-up kernel | | 10,641 | | | | `utilization_hier.rpt`, same directory |
 | Pipe-cleaner: course `hist_mmqueue` overlay | +3.485 / +0.011 | 5,134 | 6,556 | 0.5 | 0 | `build/board/hist_mmqueue/` ([board/README.md](board/README.md) §2) |
 | Bring-up kernel, HLS estimate | est. Fmax 137 MHz | 25,253 | 6,038 | 2 | 0 | `build/bringup/proj/sol/syn/report/bitap_bringup_csynth.rpt`, summarized in `build/bringup/results/summary.json` |
@@ -369,8 +391,9 @@ Reports: `build/ooc/<period>ns/`.
 The two kernels are implemented by [eval/ooc/kernel_ooc.tcl](eval/ooc/kernel_ooc.tcl): the kernel
 alone, without the queues and the Zynq, with 0 ns delays on its ports, as for the lane. WHS is
 register to register; hold from the input ports is −0.130 ns in both, an artifact of the 0 ns
-input delays ([eval/lane_ooc.md](eval/lane_ooc.md) explains it). The overlay with the real kernel
-is not built yet (section 9).
+input delays ([eval/lane_ooc.md](eval/lane_ooc.md) explains it). In the overlay, the kernel
+implements in 23,996 LUTs, against 23,999 alone, and the shell around it (PS, SmartConnects,
+memory-mapped queues) adds 2,903 LUTs.
 
 HLS overestimates LUTs. Its estimates are 78,598 (`rtl_L4`) and 103,710 (`hls_L4`) for the kernels,
 and 25,253 for the bring-up kernel, which implemented in 10,641. The unrolled 128-way mask builder
@@ -391,9 +414,9 @@ and three times the registers. Its 8 PEs pipeline the levels, so each PE holds i
 places part of the lane's logic in it. That is why the comparison counts it in. **Neither lane
 limits the clock:** in both kernels the worst path at 100 MHz is in the Step Sequencer, from
 its `i` register through the `base[i]` select into the token FIFO (6 logic levels, 90% routing),
-which caps both kernels near 130–135 MHz. The RTL lane alone reaches 315.8 MHz (section 6.1). The
-plan's per-lane fmax for the HLS lane at `K = 7` needs that lane implemented alone (step 5,
-section 9).
+which caps both kernels near 130–135 MHz. Alone, both lanes reach about 320 MHz (section 6.1).
+LUTs, not registers, are the scarcer resource (the kernel uses 20.5% of the LUTs and 12.2% of the
+registers), so the RTL lane's smaller LUT count is what decides for it.
 
 ### 6.3 Throughput in simulation (XSI)
 
@@ -406,7 +429,19 @@ section 9).
 
 The two kernels differ by 10 cycles in total: the RTL lane's latency of 11 cycles, against the HLS
 lane's 2, delays the first batch once, and after that tokens stream through either lane at one per
-cycle. The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
+cycle.
+- **Where the time goes.** The measured period equals the slowest stage, not the sum of the
+  stages: at n = 128 the lanes, at 32 cycles per pair; at n = 64 the read side and the lanes tie
+  at 16. The stage-by-stage table, from the loops' II and trip counts, is in
+  [results.md](results.md#where-the-time-goes).
+- **Latency.** A refused or empty batch takes 45 cycles from command to response, through the
+  queues. One pair takes 72 + n cycles with the RTL lane and 62 + n with the HLS lane: 2.0 µs at
+  n = 128 ([eval/timing_sim.md](eval/timing_sim.md), "Latency per batch").
+- **Against a CPU.** One core of the ecs04 server (Xeon Gold 6338N, 2.2 GHz) running the same
+  bit-parallel algorithm in C filters 1.65 M pairs/s at n = 64, K = 0 and 0.23 M at n = 128, K = 7.
+  The kernel is 3.6× to 12.6× faster than the fastest CPU method at each point
+  ([results.md](results.md#against-a-cpu),
+  [eval/baseline/x86_ecs04.json](eval/baseline/x86_ecs04.json)). The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
 16-cycle `LOAD`, the mask build and the `n`-cycle `STEP` loop one after another for each pair.
 The planned task split (section 3.1) overlaps those stages, which is what takes a lane to `n`
 cycles per pair.
@@ -415,11 +450,11 @@ cycles per pair.
 
 | Goal | Target | Measured so far | Status |
 |---|---|---|---|
-| Clock | 100 MHz | both four-lane kernels close 100 MHz out of context (WNS +2.571 ns with the RTL lane, +2.332 ns with the HLS lane); the bring-up overlay closes at 100 MHz (WNS +3.468 ns); the RTL lane alone reaches 315.8 MHz | met for everything built; the overlay with the real kernel is not built yet |
+| Clock | 100 MHz | the overlay with the real kernel closes 100 MHz (WNS +3.727 ns); both four-lane kernels close it out of context (WNS +2.571 ns with the RTL lane, +2.332 ns with the HLS lane); both lanes alone reach about 320 MHz | **met** |
 | Lane throughput | II = 1 | the RTL lane reads every cycle (`full` mode); the HLS lane's `TOKENS` loop and every other loop in the kernel reach II = 1 ([eval/kernel_ooc.md](eval/kernel_ooc.md)) | met |
 | Lane latency | ≤ 12 | 11 cycles, fixed | met |
 | Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI, with either lane (four lanes); the one-task stand-in gives 88 / 152 | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); board pending |
-| Resources | fits the K26 at 100 MHz | the four-lane kernel, post-route out of context: 23,999 LUTs (20.5%) and 28,616 registers (12.2%) with the RTL lane; 29,587 LUTs (25.3%) with the HLS lane. The bring-up overlay's shell (queues, interconnect) adds about 2,900 LUTs (13,524 − 10,641) | met for the kernel; the full overlay is not built yet |
+| Resource budget | ≤ 75% of each K26 PL resource: 87,840 LUTs, 175,680 registers, 108 BRAM tiles, 936 DSPs | the whole overlay with the real kernel: 26,899 LUTs (23.0%), 31,777 registers (13.6%), 0.5 BRAM tile (0.3%), 16 DSPs (1.3%) ([eval/board_impl.md](eval/board_impl.md)). With the HLS lane instead, the kernel alone is 5,588 LUTs larger | **met**: 31% of the LUT budget, the most used |
 | Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top, with the HLS lane and with the RTL lane; corner and rand1k pass at every other level built | met in simulation; board pending |
 
 ## 7. Reproducing the results
@@ -439,7 +474,7 @@ the Python scripts with that environment's Python. On the ecs servers, also
 | Golden model, edlib check, vectors | `pytest model/`; `python model/gen_vectors.py` | `7 passed` |
 | HLS kernel, HLS lane: lanecheck, csim, synthesis, XSI | `python hls/bitap_build.py --sim vitis --lanes 4 --set corner --set rand10k --xsi-set corner --xsi-set rand10k --xsi-set bj:perf_small` (`--sim host --through verify_csim` without Vitis) | `bitap_build: PASSED (hls_L4)` |
 | HLS kernel, RTL lane (step 4) | the same command with `--lane rtl` | `bitap_build: PASSED (rtl_L4)` |
-| XSI timing → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after the two runs above) | |
+| XSI timing and latency → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after the two runs above) | |
 | Both kernels out of context at 100 MHz → `eval/kernel_ooc.md` | `eval/ooc/run_kernel_ooc.sh hls_L4 rtl_L4` (after the two runs above) | `KERNEL_OOC` lines with WNS ≥ 0 |
 | Software baseline (A53, x86) | `python3 eval/baseline/bitap_baseline.py --pairs 100000` | `BASELINE: PASS` |
 | HLS lane alone vs RTL lane (step 5) | `python eval/ooc/hls_lane_ooc.py` (Vitis + Vivado; 10, 5, 4 ns) | `eval/lane_compare.md` |
@@ -479,7 +514,7 @@ and stops at the first failure:
 | [vectors/](vectors/) | step 1's corner and rand1k sets (rand10k, rand100k regenerated) | [docs/interfaces.md](docs/interfaces.md) §5 |
 | [hls/kernel/](hls/kernel/), [hls/bitap_build.py](hls/bitap_build.py) | the HLS kernel `bitap_kernel`: tasks, HLS lane, testbenches; build, csim, synthesis, XSI | [plans/step3_status.md](plans/step3_status.md) |
 | [hls/host_sim/](hls/host_sim/) | a g++ model of `hls::stream`/`hls::task` for checking the kernel without Vitis | [hls_stream.h](hls/host_sim/hls_stream.h) |
-| [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches | [bitap_baseline.py](eval/baseline/bitap_baseline.py) |
+| [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches; the x86 result [x86_ecs04.json](eval/baseline/x86_ecs04.json) | [bitap_baseline.py](eval/baseline/bitap_baseline.py), [results.md](results.md#against-a-cpu) |
 | [rtl/](rtl/) | the systolic lane (`bitap_pkg.sv`, `bitap_pe.sv`, `bitap_array.sv`, `bitap_lane.sv`), its blackbox wrapper `bitap_lane_rtl.v`, and the board top `bitap_mmqueue.v` | [rtl/README.md](rtl/README.md) |
 | [verif/rtl/](verif/rtl/) | xsim testbenches for the array and the lane, the interim vector generator, `run_all.sh` | [rtl/README.md](rtl/README.md#tests-verifrtl-xsim) |
 | [hls/lane_rtl/](hls/lane_rtl/) | the RTL lane's HLS blackbox description and C model; `hls/bitap_build.py` makes one copy per lane from them | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
@@ -502,14 +537,14 @@ From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
 - **Step 1:** done. The RTL tests pass on `vectors/` (12-19).
 - **Step 3:** done (Vitis csim, synthesis, XSI on corner and 10k, `eval/timing_sim.md`; HLS and
   post-route LUT/FF/fmax and loop IIs in `eval/kernel_ooc.md`).
-- **Step 4:** the RTL lane is in the kernel and passes XSI (12-19). Left, all on the board: build
-  the overlay from `rtl_L4`, run it on the KV260 for correctness and pairs/s (n ∈ {64, 128},
-  K ∈ {0, 7}), run the A53 software baseline, and write `eval/board_results.md` and
-  `eval/board_impl.md` ([plans/step4_status.md](plans/step4_status.md) has the runbook).
-- **Step 5:** `results.md` and its plots are written. Left: the HLS lane alone out of context
-  (`python eval/ooc/hls_lane_ooc.py`, then `python eval/make_plots.py`), the evidence copy
-  (`python eval/collect_evidence.py`), the board numbers when they exist, and the fresh-clone check.
-- **Resource budget:** set a per-design number tighter than "fits the K26".
+- **Step 4:** the RTL lane is in the kernel and passes XSI (12-19); the overlay is built from
+  `rtl_L4` and `eval/board_impl.md` written (12-20). Left, all on the board: run it on the KV260
+  for correctness and pairs/s (n ∈ {64, 128}, K ∈ {0, 7}), run the A53 software baseline, and
+  write `eval/board_results.md` ([plans/step4_status.md](plans/step4_status.md) has the runbook).
+- **Step 5:** `results.md`, its plots, the lane comparison, the x86 baseline and the evidence
+  copy are done. Left: the board numbers when they exist, the n = 64 throughput gap
+  ([results.md](results.md), "Open Items"), and the fresh-clone check before the `v1.0` tag.
+- **Resource budget:** set on 12-20 at 75% of each K26 PL resource (section 4), and met.
 
 ## 10. Credits
 
