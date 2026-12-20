@@ -1,0 +1,1 @@
+KERNEL_OOC top=bitap_kernel period_ns=10 wns_ns=2.332 whs_ns=-0.130 whs_int_ns=0.041 fmax_mhz=130.4

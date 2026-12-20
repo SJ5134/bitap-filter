@@ -69,7 +69,8 @@ output FIFO and credit counter), implemented out of context on `xck26-sfvc784-2L
 2026.1: synthesis, `opt_design`, `place_design`, `phys_opt_design`, `route_design`. One clock,
 `ap_clk`; every port has a 0 ns input or output delay against it, so port-to-register paths are
 timed against the full period. Reproduce with `eval/ooc/run_lane_ooc.sh` (reports and routed
-checkpoints in `build/ooc/<period>ns/`).
+checkpoints in `build/ooc/<period>ns/`; the reports are committed in
+`eval/evidence/ooc/rtl_lane/<period>ns/` by `eval/collect_evidence.py`).
 
 Generated {date.today().isoformat()} by `eval/ooc/make_table.py`.
 

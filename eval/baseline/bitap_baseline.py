@@ -15,7 +15,8 @@ threaded:
   edlib   edlib's infix (HW) distance with k = K (the usual software filter; an upper bound on what
           a library gives without the bit-parallel trick); pip install edlib, skipped if missing
 and checks every result of every method against the batch golden. Writes a JSON with pairs/s per
-method and point, and the machine's details; eval/baseline/report.py (or results.md) tabulates it.
+method and point, and the machine's details. results.md ("Against a CPU") tabulates it, and
+eval/make_plots.py plots it against the kernel (eval/plots/baseline.png).
 Needs only NumPy (and gcc for the C baseline).
 """
 from __future__ import annotations

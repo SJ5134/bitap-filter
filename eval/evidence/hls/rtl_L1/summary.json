@@ -1,0 +1,53 @@
+{
+ "variant": "rtl_L1",
+ "top": "bitap_kernel",
+ "sim": "vitis",
+ "sets": [
+  "corner"
+ ],
+ "lanecheck": {
+  "corner": {
+   "tokens": 12787,
+   "passed": true,
+   "failures": []
+  }
+ },
+ "csim": {
+  "corner": {
+   "jobs": 81,
+   "pairs": 198,
+   "passed": true,
+   "failures": []
+  }
+ },
+ "synth": {
+  "fmax_mhz": 136.99,
+  "bram": 8,
+  "dsp": 4,
+  "ff": 9752,
+  "lut": 23095,
+  "loops": {
+   "mem_r_stream_framed_task_32_Pipeline_A2S/A2S": {
+    "ii": "?",
+    "depth": "yes"
+   },
+   "mem_r_stream_framed_task_32_Pipeline_RELAY/RELAY": {
+    "ii": "?",
+    "depth": "yes"
+   },
+   "mem_w_stream_framed_done_task_32_5_Pipeline_BUFF/BUFF": {
+    "ii": "?",
+    "depth": "yes"
+   },
+   "mem_w_stream_framed_done_task_32_5_Pipeline_ECHO/ECHO": {
+    "ii": "?",
+    "depth": "yes"
+   },
+   "mem_w_stream_framed_done_task_32_5_Pipeline_S2A/S2A": {
+    "ii": "?",
+    "depth": "yes"
+   }
+  },
+  "verilog": "/home/sg9109/bitap-filter/build/hls/rtl_L1/proj/sol/syn/verilog"
+ }
+}
