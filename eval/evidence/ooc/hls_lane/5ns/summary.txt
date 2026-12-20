@@ -1,0 +1,1 @@
+KERNEL_OOC top=bitap_lane_hls period_ns=5 wns_ns=1.051 whs_ns=-0.130 whs_int_ns=0.075 fmax_mhz=253.2

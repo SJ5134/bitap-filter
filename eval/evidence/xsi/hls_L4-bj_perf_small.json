@@ -1,0 +1,37 @@
+{
+ "top": "bitap_kernel",
+ "verilog": "/home/sj5134/bitap-filter/build/hls/hls_L4/proj/sol/syn/verilog",
+ "set": "hls_L4-bj_perf_small",
+ "jobs": 4,
+ "pairs": 8000,
+ "kernel": {
+  "result": "BITAP_XSI: 196208 cycles, 8 of 8 response words, 8000 result words written",
+  "passed": true,
+  "failures": []
+ },
+ "mm": {
+  "gap0": {
+   "result": "BITAP_MM_XSI: 196225 cycles, 8 of 8 response words, 4 commands sent, 8000 result words written",
+   "passed": true,
+   "failures": [],
+   "resp_cycle_by_job": {
+    "1": 34125,
+    "2": 68145,
+    "3": 132170,
+    "4": 196175
+   }
+  },
+  "gap2000": {
+   "result": "BITAP_MM_XSI: 196225 cycles, 8 of 8 response words, 4 commands sent, 8000 result words written",
+   "passed": true,
+   "failures": [],
+   "resp_cycle_by_job": {
+    "1": 34125,
+    "2": 68145,
+    "3": 132170,
+    "4": 196175
+   }
+  }
+ },
+ "passed": true
+}

@@ -1,0 +1,38 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
+| Date         : Sun Dec 20 00:42:58 2026
+| Host         : ecs04.poly.edu running 64-bit Red Hat Enterprise Linux 9.8 (Plow)
+| Command      : report_utilization -hierarchical -hierarchical_depth 1 -file /home/sj5134/bitap-filter/build/ooc/hls_lane/4ns/post_route_util_hier.rpt
+| Design       : bitap_lane_hls
+| Device       : xck26-sfvc784-2LV-c
+| Speed File   : -2LV
+| Design State : Routed
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++------------------------------------+------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+|              Instance              |                     Module                     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | URAM | DSP Blocks |
++------------------------------------+------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+| bitap_lane_hls                     |                                          (top) |       2436 |       2434 |       0 |    2 | 1577 |      0 |      0 |    0 |          0 |
+|   (bitap_lane_hls)                 |                                          (top) |        397 |        395 |       0 |    2 | 1577 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U1 |   bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1 |        284 |        284 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U2 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_0 |        412 |        412 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U3 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_1 |        151 |        151 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U4 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_2 |         68 |         68 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U5 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_3 |        398 |        398 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U6 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_4 |        343 |        343 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U7 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_5 |        229 |        229 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
+|   bitselect_1ns_128ns_7ns_1_1_1_U8 | bitap_lane_hls_bitselect_1ns_128ns_7ns_1_1_1_6 |        159 |        159 |       0 |    0 |    0 |      0 |      0 |    0 |          0 |
++------------------------------------+------------------------------------------------+------------+------------+---------+------+------+--------+--------+------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+
