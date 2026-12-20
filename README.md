@@ -482,7 +482,7 @@ the Python scripts with that environment's Python. On the ecs servers, also
 | Kernel inside the memory-mapped top | `python board/bitap/mm_build.py --verilog <syn/verilog> --top <top> --set corner` | `mm_build: PASSED` |
 | Host code against a simulated board | `python board/bitap/mock_board.py` | `BOARD BITAP: PASS` |
 | Overlay (XSI gate, then bitstream) | `board/bitap/build_overlay.sh [<syn/verilog> <top>]` | timing met |
-| On the KV260 | [board/README.md](board/README.md) §5 (bring-up kernel), §6 (step 3's kernel, RTL lane) | `BOARD BITAP: PASS` |
+| On the KV260 | [board/README.md](board/README.md): §5 (bring-up kernel), §6 (step 3's kernel, RTL lane), §8 (A53 baseline), §9 (copying the results back and updating the documents) | `BOARD BITAP: PASS`; `BASELINE: PASS` |
 
 **How the testing is automated.** Each row above is one command that runs every stage of its flow
 and stops at the first failure:

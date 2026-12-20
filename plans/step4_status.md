@@ -63,10 +63,11 @@ section 3.2), so the overlay should be built from `rtl_L4`.
    ```
 4. **Board** (cut-off Sun midnight): copy `build/board/bitap/bitap_kernel/overlay` and run
    `bitap_host.py` (`board/README.md` section 6). Run Siddh's baseline script on the A53 from
-   the repo: `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json`.
-5. **Monday 10:00:** copy `bitap_results.json` back, then run
-   `python board/bitap/report.py results <json>...`. Commit `eval/board_results.md` and
-   `board/README.md`'s section 7 (`eval/board_impl.md` is already committed).
+   a clone of the repo (`board/README.md` section 8):
+   `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json`.
+5. **Monday 10:00:** copy the results back, make `eval/board_results.md`, and update every page
+   that says "pending": `board/README.md` section 9 lists the commands and the pages
+   (`eval/board_impl.md` is already committed).
 
 ## Needs the board
 

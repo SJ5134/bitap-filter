@@ -11,10 +11,18 @@ the ecs server (Vivado 2026.1); running needs the board, which Srijan has.
 | 2 | Run the pipe-cleaner: the course's `hist_mmqueue` overlay, five histogram jobs checked against NumPy | the board, plus the overlay from section 2 | **to do** (section 3); the overlay is built |
 | 4 | Run the Bitap overlay with the bring-up kernel: corner and 10k sets, pairs/s | the board, plus the overlay from section 5 | **to do** (section 5); the overlay is built and the host code is tested against a mock board |
 | 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **to do** (section 6); the overlay is built (12-20) and passes the mock board |
-| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board | **to do**: `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json` |
+| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board, a clone of the repo on it | **to do** (section 8) |
+| 4 | Copy the results back, make the tables, and update the documents | the ecs server | **to do** (section 9) |
 
 Everything else in steps 2 and 4 needs no board, and is done, including the RTL lane inside step 3's
 kernel (`plans/step4_status.md`). Building the overlay in section 6 needs only the ecs server.
+
+**Order and cut-offs** (`plans/execution_plan.md`): install (section 1), the pipe-cleaner
+(section 3), the bring-up overlay (section 5, optional: it rehearses section 6), the real kernel
+(section 6), the A53 baseline (section 8), then section 9. Board work stops at the board cut-off,
+Sun 12/20 midnight. The board numbers and this page are due Mon 12/21 10:00, and the code freezes
+at noon. Whatever has not run by the cut-off is recorded as missing, with the reason (section 9,
+step 5).
 
 ## 1. Install (once; most of it runs unattended)
 
@@ -168,7 +176,7 @@ ssh ubuntu@<board-ip>
 sudo su
 source /etc/profile.d/pynq_venv.sh
 cd /home/ubuntu/bitap_bringup && python3 bitap_host.py        # corner, rand10k, perf
-python3 bitap_host.py --set rand100k                           # if there is time
+python3 bitap_host.py --set rand100k --json bitap_results_rand100k.json   # if there is time
 ```
 
 Or run `bitap_host.ipynb` from JupyterLab after copying the directory under
@@ -189,8 +197,9 @@ A failure on the board that the server can't show usually comes from addressing 
 exactly as for the pipe-cleaner (section 3's table). `board/bitap/mock_board.py` runs the same host
 code against a simulated board on the server. Use it to tell a host bug from a hardware one.
 
-**Record.** Copy `bitap_results.json` back to the repo and run
-`python board/bitap/report.py results <file>`, which writes `eval/board_results.md`.
+**Record.** As in section 9: copy `bitap_results.json` (and `bitap_results_rand100k.json`, if it
+ran) back to the repo, then run `python board/bitap/report.py results <files>`, which writes
+`eval/board_results.md`.
 
 ## 6. The Bitap overlay with step 3's kernel
 
@@ -242,11 +251,12 @@ ssh ubuntu@<board-ip>
 sudo su
 source /etc/profile.d/pynq_venv.sh
 cd /home/ubuntu/bitap_kernel && python3 bitap_host.py        # corner, rand10k, perf
-python3 bitap_host.py --set rand100k                          # if there is time
+python3 bitap_host.py --set rand100k --json bitap_results_rand100k.json   # if there is time
 ```
 
-`cat KERNEL` in the overlay directory names the kernel inside. Then record as in section 5:
-`python board/bitap/report.py results <file>`.
+`cat KERNEL` in the overlay directory names the kernel inside. The rand100k run gets its own JSON,
+because `bitap_host.py` writes `bitap_results.json` by default and a second run would overwrite
+the first. Then record as in section 9.
 
 ## 7. Record (step 4)
 
@@ -257,4 +267,94 @@ python3 bitap_host.py --set rand100k                          # if there is time
 | Step 3's kernel with the RTL lane (`rtl_L4`), server, 2026-12-19 | passes XSI alone and inside `bitap_mmqueue.v`; out of context 100 MHz met (WNS +2.571 ns), 23,999 LUTs, 28,616 FFs (`eval/kernel_ooc.md`) |
 | Bitap overlay, step 3's kernel (`rtl_L4`), build of 2026-12-20 | built; 100 MHz met (WNS +3.727 ns); 26,899 LUTs, 31,777 FFs, 0.5 BRAM, 16 DSPs; passes the mock board (`eval/board_impl.md`) |
 | Step 3's kernel on the board (`bitap_host.py`) | to be filled in on the board |
-| A53 baseline | to be filled in on the board |
+| A53 baseline (`eval/baseline/a53.json`) | to be filled in on the board (section 8) |
+
+## 8. The A53 software baseline (board)
+
+`eval/baseline/bitap_baseline.py` filters the same batches as section 6's throughput runs
+(100,000 pairs per point; n ∈ {64, 128}, K ∈ {0, 7}, m = n) on one A53 core: the bit-parallel
+algorithm in C (`eval/baseline/bitap_cpu.c`, compiled on the board with `-O3`), the NumPy batch
+golden, and edlib if it is installed. It checks every result against the golden model. The x86
+run on ecs04 is already committed (`eval/baseline/x86_ecs04.json`).
+
+1. Get the repository onto the board. The script needs `board/bitap_jobs.py` and
+   `eval/baseline/`, so clone the whole repository (or copy it with `scp -r` if the board has no
+   internet):
+   ```bash
+   ssh ubuntu@<board-ip>
+   git clone https://github.com/SJ5134/bitap-filter.git ~/bitap-filter
+   ```
+2. Check the tools. The C baseline needs `gcc`, and the script needs NumPy, which PYNQ's virtual
+   environment has. edlib is optional: the script skips it if it is missing.
+   ```bash
+   gcc --version || sudo apt install -y build-essential
+   source /etc/profile.d/pynq_venv.sh
+   python3 -c "import numpy; print(numpy.__version__)"
+   pip install edlib            # optional; if it fails to build, go on without it
+   ```
+3. Run it, first small, then at full size. Run nothing else heavy on the board at the same time,
+   such as `bitap_host.py`'s perf timing: both are timing measurements.
+   ```bash
+   cd ~/bitap-filter
+   python3 eval/baseline/bitap_baseline.py --pairs 2000 --out /tmp/a53_quick.json   # quick check
+   python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json
+   ```
+   A pass ends with `BASELINE: PASS -> eval/baseline/a53.json`. The full run takes much longer on
+   the A53 than on the server, mostly in the NumPy method.
+4. If `BASELINE: FAIL` appears, a method disagrees with the golden model. Keep the JSON (it names
+   the failing points), and record it in section 7.
+
+## 9. After the board runs: record and update the documents
+
+On the ecs server, in the repository, on a new branch (`git switch -c step4-board-results`).
+
+1. **Copy the results back.** Put the raw files beside the overlay reports already committed, so
+   every board number has its source in the repository:
+   ```bash
+   scp ubuntu@<board-ip>:~/bitap_kernel/bitap_results.json   eval/evidence/board/bitap_kernel/bitap_results.json
+   scp ubuntu@<board-ip>:~/bitap_kernel/bitap_results_rand100k.json eval/evidence/board/bitap_kernel/   # if it ran
+   scp ubuntu@<board-ip>:~/bitap_bringup/bitap_results.json  eval/evidence/board/bitap_bringup/bitap_results.json   # if section 5 ran
+   scp ubuntu@<board-ip>:~/bitap-filter/eval/baseline/a53.json eval/baseline/a53.json
+   ```
+   The pipe-cleaner writes no file: copy its printed result into section 4's table.
+2. **Make the tables and plots.**
+   ```bash
+   python board/bitap/report.py results eval/evidence/board/bitap_kernel/bitap_results*.json \
+       [eval/evidence/board/bitap_bringup/bitap_results.json]               # -> eval/board_results.md
+   python eval/make_plots.py                                                # baseline.png gains the A53
+   ```
+3. **Update the documents.** Each number names `eval/board_results.md` or `eval/baseline/a53.json`
+   as its source:
+   - **This page:** the status table at the top; section 4's table (image and Kria-PYNQ versions,
+     `hist_mmqueue_host.py` result, buffer address); section 7's rows (bring-up overlay, step 3's
+     kernel and the A53 baseline on the board).
+   - **`results.md`:**
+     - the summary paragraph: the board's pairs/s;
+     - section 3, Targets: the "On the board" row, with PASS or FAIL and the board's pairs/s
+       against XSI's 5.86 M (n = 64) and 3.12 M (n = 128);
+     - section 3, "Against a CPU": an A53 column and "Kernel ÷ A53";
+     - section 4, the "Board" row;
+     - section 5, Assumptions: "board pairs/s are pending";
+     - section 6, Open Items: the "Board runs" row;
+     - section 7, Run History: a row for the date.
+   - **`README.md`:**
+     - the status block;
+     - section 5's "Board" row;
+     - section 6.3: a row for the board's pairs/s;
+     - section 6.4: "board pending" in the kernel throughput and correctness rows;
+     - section 8: `eval/board_results.md`;
+     - section 9, "Step 4".
+   - **`plans/step4_status.md`:** runbook items 4 and 5, and "Needs the board".
+   - **`plans/step2_status.md`:** the unchecked "Done when" box (the histogram jobs on the board).
+4. **Check before committing.**
+   - Every relative link in the changed pages points to a file in the commit.
+   - `git status` shows nothing from `build/` or the overlay's `vectors/`. The board outputs to
+     commit are the small JSON files from step 1, and `eval/board_results.md` and the plots from
+     step 2.
+   - `grep -n -i "pending\|to be filled in" README.md results.md board/README.md` lists only what
+     really did not run.
+5. **If something did not run** by the cut-off, or failed on the board, say so in the same places,
+   with the reason and what was tried: section 7 here, `results.md`'s Targets row and Open Items,
+   and the README's section 9. The plan's step 4 is done "with its numbers, or with a recorded
+   reason it is missing".
+6. Commit, push, and open the pull request before the Mon 12/21 10:00 deadline.
