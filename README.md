@@ -37,11 +37,14 @@ than K edits are rejected before the expensive alignment step. The target is the
     ([eval/board_results.md](eval/board_results.md), [results.md](results.md#on-the-board), step 4);
   - [results.md](results.md): the graded summary (interface, design, targets with PASS/FAIL,
     verification, assumptions, open items, run history), with plots in `eval/plots/` and the
-    reports behind it in `eval/evidence/` (step 5).
+    reports behind it in `eval/evidence/` (step 5);
+  - the fresh-clone check: every row of section 7 except the KV260 one, rerun from a fresh clone;
+    all pass, and every committed table they regenerate is identical
+    ([eval/fresh_clone.md](eval/fresh_clone.md), step 5).
 - **Not yet done:**
   - reading the board's PL clock, and a rerun at 100 MHz if it was 66.7 MHz (optional; needs the
     board; [board/README.md](board/README.md) §6);
-  - the fresh-clone check and the `v1.0` tag (Monday).
+  - the `v1.0` tag (Monday).
 
 Each section below says which parts are built and which are still planned.
 
@@ -475,7 +478,11 @@ cycles per pair.
 You need Vitis and Vivado 2026.1 on `PATH`, and the course's `hwdesign` checkout with its
 `.venv` (Waveflow) at `~/hwdesign`. To use other locations, set `HWDESIGN` or `WAVEFLOW_PY`. Run
 the Python scripts with that environment's Python. On the ecs servers, also
-`export WAVEFLOW_VITIS_PATH=/eda/xilinx/2026.1/Vitis`. Every script writes only to `build/`.
+`export WAVEFLOW_VITIS_PATH=/eda/xilinx/2026.1/Vitis`. `pytest model/` also needs `pytest` and
+`edlib`, which the course environment does not have: `uv pip install --python
+~/hwdesign/.venv/bin/python pytest edlib` (or `pip install` in another environment). Every script
+writes only to `build/`, except the rows that regenerate a committed table or vector file in
+`eval/` or `vectors/`, as each row says.
 
 | What | Command | Pass looks like |
 |---|---|---|
@@ -489,13 +496,17 @@ the Python scripts with that environment's Python. On the ecs servers, also
 | HLS kernel, RTL lane (step 4) | the same command with `--lane rtl` | `bitap_build: PASSED (rtl_L4)` |
 | XSI timing and latency → `eval/timing_sim.md` | `python hls/timing_sim.py hls_L4 rtl_L4` (after the two runs above) | |
 | Both kernels out of context at 100 MHz → `eval/kernel_ooc.md` | `eval/ooc/run_kernel_ooc.sh hls_L4 rtl_L4` (after the two runs above) | `KERNEL_OOC` lines with WNS ≥ 0 |
-| Software baseline (A53, x86) | `python3 eval/baseline/bitap_baseline.py --pairs 100000` | `BASELINE: PASS` |
+| Software baseline (x86; the A53 run is in [board/README.md](board/README.md) §8) | `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/x86_ecs04.json` (without `--out` it writes a new JSON beside it, and `eval/make_plots.py` would plot both) | `BASELINE: PASS` |
 | HLS lane alone vs RTL lane (step 5) | `python eval/ooc/hls_lane_ooc.py` (Vitis + Vivado; 10, 5, 4 ns) | `eval/lane_compare.md` |
 | Plots and evidence for `results.md` | `python eval/make_plots.py`; `python eval/collect_evidence.py` | `eval/plots/*.png`; `eval/evidence/` |
 | Kernel inside the memory-mapped top | `python board/bitap/mm_build.py --verilog <syn/verilog> --top <top> --set corner` | `mm_build: PASSED` |
 | Host code against a simulated board | `python board/bitap/mock_board.py` | `BOARD BITAP: PASS` |
 | Overlay (XSI gate, then bitstream) | `board/bitap/build_overlay.sh [<syn/verilog> <top>]` | timing met |
 | On the KV260 | [board/README.md](board/README.md): §5 (bring-up kernel), §6 (step 3's kernel, RTL lane), §8 (A53 baseline), §9 (copying the results back and updating the documents) | `BOARD BITAP: PASS`; `BASELINE: PASS` |
+
+**Checked from a fresh clone** on 12-20: every row above except the KV260 one passes, and
+every committed table it regenerates comes out identical
+([eval/fresh_clone.md](eval/fresh_clone.md), with each row's result and run time).
 
 **How the testing is automated.** Each row above is one command that runs every stage of its flow
 and stops at the first failure:
@@ -536,7 +547,7 @@ and stops at the first failure:
 | [board/bitap/](board/bitap/) | block design Tcl, overlay build, XSI tests of the kernel and memory-mapped top, mock board, report generator | [board/README.md](board/README.md) |
 | [board/](board/) | `bitap_host.py`, `bitap_jobs.py` (packing, commands, batch golden, vector sets), notebook | [board/README.md](board/README.md) |
 | [board/hist_mmqueue/](board/hist_mmqueue/) | the course's histogram overlay, rebuilt for the K26 as a board pipe-cleaner | [board/README.md](board/README.md) §2 |
-| [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI); [eval/board_impl.md](eval/board_impl.md) and [eval/board_results.md](eval/board_results.md) (the overlay's implementation, and the runs on the KV260) | |
+| [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI); [eval/board_impl.md](eval/board_impl.md) and [eval/board_results.md](eval/board_results.md) (the overlay's implementation, and the runs on the KV260); [eval/fresh_clone.md](eval/fresh_clone.md) (the fresh-clone check) | |
 | [slides/](slides/) | the plan presentation and its talking points | |
 
 | [results.md](results.md) | the graded summary | |
@@ -555,9 +566,10 @@ From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
   [plans/step4_status.md](plans/step4_status.md)). Optional, on the board: read the PL clock, which
   appears to have been 66.7 MHz, and rerun the perf sets at 100 MHz
   ([board/README.md](board/README.md) §6).
-- **Step 5:** `results.md`, its plots, the lane comparison, both baselines, the board numbers and
-  the evidence copy are done. Left: the n = 64 throughput gap ([results.md](results.md), "Open
-  Items"), and the fresh-clone check before the `v1.0` tag.
+- **Step 5:** done: `results.md`, its plots, the lane comparison, both baselines, the board
+  numbers, the evidence copy and the fresh-clone check
+  ([eval/fresh_clone.md](eval/fresh_clone.md)). Left: the `v1.0` tag. Open, optional: the n = 64
+  throughput gap ([results.md](results.md), "Open Items").
 - **Resource budget:** set on 12-20 at 75% of each K26 PL resource (section 4), and met.
 
 ## 10. Credits

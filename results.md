@@ -19,7 +19,8 @@ the corner set, 10,000 and 100,000 random pairs. It filters **3.90 M pairs/s at 
 at n = 128**, exactly the simulated cycles per pair at what appears to be a 66.7 MHz PL clock
 (section 3, "On the board"). Measured on the board, that is **12× to 37× faster** than the same
 bit-parallel algorithm in C on one of the board's A53 cores, and 2.4× to 8.4× faster than one core
-of a 2.2 GHz Xeon (section 3, "Against a CPU").
+of a 2.2 GHz Xeon (section 3, "Against a CPU"). Every result here rebuilds from a fresh clone with the
+README's commands ([eval/fresh_clone.md](eval/fresh_clone.md)).
 
 ![Kernel throughput](eval/plots/throughput.png)
 
@@ -113,7 +114,7 @@ Targets from [README](README.md) section 4 (from the initial and execution plans
 
 | Target | Spec | Measured | Verdict | Source |
 |---|---|---|---|---|
-| Correctness | every result word equals the golden model's on the corner set and 10k random pairs; one response per batch, in order | bit-exact on corner (81 batches, 198 pairs) and rand10k (500 batches, 10,000 pairs) for both kernels, in Vitis csim and XSI, alone and inside the memory-mapped shell | **PASS** (simulation) | [eval/evidence/hls/](eval/evidence/hls/), [eval/evidence/xsi/](eval/evidence/xsi/), [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
+| Correctness | every result word equals the golden model's on the corner set and 10k random pairs; one response per batch, in order | bit-exact on corner (81 batches, 198 pairs) and rand10k (500 batches, 10,000 pairs) for both kernels, in Vitis csim and XSI, alone and inside the memory-mapped shell; on the KV260, the RTL-lane kernel on corner, rand10k and rand100k | **PASS** (simulation and board) | [eval/evidence/hls/](eval/evidence/hls/), [eval/evidence/xsi/](eval/evidence/xsi/), [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
 | Clock | 100 MHz on the K26 | the KV260 overlay with the RTL-lane kernel: WNS +3.727 ns, WHS +0.010 ns. The kernels alone, out of context: WNS +2.571 ns (RTL lane), +2.332 ns (HLS lane). On the board the PL clock appears to have run at 66.7 MHz (section 3, "On the board") | **PASS** (timing closure) | [eval/board_impl.md](eval/board_impl.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Lane throughput | 1 base per cycle (II = 1), any K ≤ 7 | RTL lane reads every cycle; HLS lane's `TOKENS` and every other loop II = 1 | **PASS** | [rtl/README.md](rtl/README.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Lane latency | ≤ 12 cycles | RTL 11 (fixed), HLS 2 | **PASS** | [rtl/README.md](rtl/README.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
@@ -275,10 +276,10 @@ injected bugs (wrong tie-break, a dropped response, a mis-dealt pair), each caug
 
 | Item | Why it matters | Next step | Owner |
 |---|---|---|---|
-| n = 64 throughput: 17.1 cycles per pair, target 16 | the one FAIL in Targets | the lanes reach n/4 exactly at n = 128, so the extra cycle is likely in the read mover's bursts; check the XSI waveform at the record boundaries, then widen the read bus to 64 bits or lengthen bursts | Siddh |
+| n = 64 throughput: 17.1 cycles per pair, target 16 | the one FAIL in Targets | the lanes reach n/4 exactly at n = 128, so the extra cycle is on the read side. `gmem0`'s longest read burst is 16 beats (the Vitis default, `MAX_READ_BURST_LENGTH = 16` in the generated RTL), exactly one pair record, and 17.0–17.1 cycles per pair is 16 plus one: consistent with one idle cycle per burst (not yet seen in a waveform). Next: `max_read_burst_length=256` on `gmem0` ([bitap_kernel.cpp:62](hls/kernel/bitap_kernel.cpp#L62)) and rerun XSI, or widen the read bus to 64 bits | Siddh |
 | The board's PL clock | the board ran at about 66.7 MHz (inferred), so its pairs/s are two thirds of what the design does at its 100 MHz timing | on the board, read `Clocks.fclk0_mhz` after loading the overlay; set it to 100 and rerun the perf sets ([board/README.md](board/README.md) §6) | Srijan (needs the board) |
 | Step Sequencer path caps both kernels at ~130 MHz | limits clock headroom | register the `base[i]` select before the token FIFO | open |
-| Fresh-clone check and `v1.0` tag | the submission must rebuild from the README alone | rerun README section 7 from a fresh clone (needs `pytest` and `edlib` in the Python environment), then tag | both, Mon 12/21 |
+| `v1.0` tag | the submitted version | tag main once this page's commit is merged; the fresh-clone check is done ([eval/fresh_clone.md](eval/fresh_clone.md)) | both, Mon 12/21 |
 
 ## 7. Run History
 
@@ -291,3 +292,4 @@ injected bugs (wrong tie-break, a dropped response, a mis-dealt pair), each caug
 | 12-20 | Lane comparison script, plots and this page; HLS lane alone at 10, 5 and 4 ns; x86 baseline |
 | 12-20 | Committed evidence for the RTL-lane kernel; latency per batch and the stage time budget; resource budget set at 75% of the K26; KV260 overlay built from `rtl_L4` (WNS +3.727 ns, 26,899 LUTs), passes the simulated board |
 | 12-20 | On the KV260: the pipe-cleaner, the bring-up overlay and the RTL-lane kernel pass (corner, rand10k, rand100k); 3.90 M and 2.08 M pairs/s, XSI's cycles per pair at an apparent 66.7 MHz PL clock; A53 baseline: the kernel is 12× to 37× faster |
+| 12-20 | Fresh-clone check: every README section 7 row except the KV260 one rerun from a clone of `f6c08df`; all pass, and every committed table they regenerate is identical. Three documentation and script gaps fixed ([eval/fresh_clone.md](eval/fresh_clone.md)) |

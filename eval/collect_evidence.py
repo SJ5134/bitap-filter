@@ -58,8 +58,8 @@ def main() -> None:
             loop = "_Pipeline_" in r.name or r.name == "bitap_lane_hls_csynth.rpt"
             if loop and not re.match(r"bitap_\w+?_\d+_(Pipeline_|csynth)", r.name):
                 put(r, E / "hls" / v / "loops" / r.name, copied)
-    for d in sorted((B / "mm" / "bitap_kernel").glob("*")):
-        put(d / "results" / "summary.json", E / "xsi" / f"{d.name}.json", copied)
+    for d in sorted((B / "mm" / "bitap_kernel").glob("*_L*-*")):   # <variant>-<set>; not the overlay's
+        put(d / "results" / "summary.json", E / "xsi" / f"{d.name}.json", copied)   # XSI gate (corner/)
     for d in sorted((B / "ooc" / "kernel").glob("*")):
         for f in OOC_FILES:
             put(d / f, E / "ooc" / "kernel" / d.name / f, copied)
