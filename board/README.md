@@ -7,12 +7,17 @@ the ecs server (Vivado 2026.1); running needs the board, which Srijan has.
 
 | Step | Task | Needs | Status |
 |---|---|---|---|
-| 2 | Install the Kria Ubuntu image and Kria-PYNQ | the board, a microSD card, Ethernet (HDMI is optional: the USB-UART console and SSH are enough) | **to do** (section 1) |
-| 2 | Run the pipe-cleaner: the course's `hist_mmqueue` overlay, five histogram jobs checked against NumPy | the board, plus the overlay from section 2 | **to do** (section 3); the overlay is built |
-| 4 | Run the Bitap overlay with the bring-up kernel: corner and 10k sets, pairs/s | the board, plus the overlay from section 5 | **to do** (section 5); the overlay is built and the host code is tested against a mock board |
-| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **to do** (section 6); the overlay is built (12-20) and passes the mock board |
-| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board, a clone of the repo on it | **to do** (section 8) |
-| 4 | Copy the results back, make the tables, and update the documents | the ecs server | **to do** (section 9) |
+| 2 | Install the Kria Ubuntu image and Kria-PYNQ | the board, a microSD card, Ethernet (HDMI is optional: the USB-UART console and SSH are enough) | **done**: Ubuntu 22.04.4 LTS, PYNQ 3.0.1 (section 4) |
+| 2 | Run the pipe-cleaner: the course's `hist_mmqueue` overlay, five histogram jobs checked against NumPy | the board, plus the overlay from section 2 | **PASS**, 12-20 (section 4) |
+| 4 | Run the Bitap overlay with the bring-up kernel: corner and 10k sets, pairs/s | the board, plus the overlay from section 5 | **PASS**, 12-20 (section 7) |
+| 4 | Run the Bitap overlay with step 3's kernel: correctness on the corner and 10k sets (100k if there is time), pairs/s for n ∈ {64, 128} and K ∈ {0, 7} with 100k-pair batches | the board, plus the overlay from section 6, built from the kernel with the RTL lane (`rtl_L4`) | **PASS** on corner, rand10k and rand100k; 3.90 M pairs/s at n = 64, 2.08 M at n = 128, 12-20 (section 6) |
+| 4 | Run the A53 software baseline (Siddh's script, from the repo) | the board, a clone of the repo on it | **PASS**, 12-20 (section 8) |
+| 4 | Copy the results back, make the tables, and update the documents | the ecs server | **done**, 12-20 (section 9) |
+
+All runs took place on Sun 12/20 in the evening (the board's clock, in UTC, reads 12-21 01:47 to
+01:49), before the board cut-off. Results: [eval/board_results.md](../eval/board_results.md), from
+the JSON files in [eval/evidence/board/](../eval/evidence/board/); the A53 baseline in
+[eval/baseline/a53.json](../eval/baseline/a53.json).
 
 Everything else in steps 2 and 4 needs no board, and is done, including the RTL lane inside step 3's
 kernel (`plans/step4_status.md`). Building the overlay in section 6 needs only the ecs server.
@@ -123,10 +128,10 @@ If it fails:
 | | |
 |---|---|
 | Overlay build (server), 2026-12-17 | built; 100 MHz met (WNS +3.485 ns); 5,134 LUTs, 6,556 FFs, 0.5 BRAM; Vivado 2026.1, `kv260_som` 2.0 |
-| Image and Kria-PYNQ versions | to be filled in on the board |
-| `hist_mmqueue_host.py` result | to be filled in on the board |
-| Buffer physical address / word offset | to be filled in on the board |
-| Fixes needed | to be filled in |
+| Image and Kria-PYNQ versions | Ubuntu 22.04.4 LTS, Linux 5.15.0-1027-xilinx-zynqmp (aarch64); PYNQ 3.0.1, NumPy 1.26.4, gcc 11.4.0 |
+| `hist_mmqueue_host.py` result | **BOARD HIST: PASS**, 12-20: 5 jobs, 5 responses in 0.50 ms; job 4 refused (status 1), as designed |
+| Buffer physical address / word offset | `0x379b0000` / `0xde6c000`; queues at `0xa0000000` |
+| Fixes needed | none |
 
 Step 4's Bitap overlay (sections 5 and 6) reuses this block design, as `board/bitap/bd_bitap.tcl`,
 with the Bitap kernel's memory-mapped top in place of `hist_mmqueue`, and the same host pattern:
@@ -193,6 +198,10 @@ What to expect from the bring-up kernel: XSI measured about n + 24 cycles per pa
 - If it measures far below, the time is going to the host's polling or to the buffer handling, not
   to the kernel.
 
+Measured on 12-20: 0.757 M pairs/s at n = 64 and 0.438 M at n = 128, two thirds of that. Step 3's
+kernel shows the same ratio at every point, which points to the PL clock (about 66.7 MHz), not to
+the host: section 6 has the analysis.
+
 A failure on the board that the server can't show usually comes from addressing or caches,
 exactly as for the pipe-cleaner (section 3's table). `board/bitap/mock_board.py` runs the same host
 code against a simulated board on the server. Use it to tell a host bug from a hardware one.
@@ -242,6 +251,37 @@ What to expect on the board: XSI gives 17.1 cycles per pair at n = 64 and 32.0 a
 is 5.86 M and 3.12 M pairs/s at 100 MHz (`eval/timing_sim.md`). As in section 5, a board
 measurement far below that points to the host's polling or buffer handling.
 
+**On the board, 12-20** ([eval/board_results.md](../eval/board_results.md)):
+- **Correctness:** `BOARD BITAP: PASS` on corner (35 batches, 118 pairs), rand10k (100 batches,
+  10,000 pairs) and rand100k (100 batches, 100,000 pairs). Every result word, the untouched memory
+  and one response per batch were checked.
+- **Throughput:** 3.896 M pairs/s at n = 64 and 2.076 M at n = 128, the same for K = 0 and 7
+  (100,000-pair batches, median of three runs).
+
+These are two thirds of the XSI figures at 100 MHz. The ratio is the same at every point, and for
+both kernels:
+
+| Kernel | n | Board, ns per pair | XSI, cycles per pair | Board ÷ (XSI cycles at 100 MHz) | Board time in cycles at 66.67 MHz |
+|---|---|---|---|---|---|
+| step 3's (`rtl_L4`) | 64 | 256.7 | 17.1 | 1.50 | 17.1 |
+| step 3's (`rtl_L4`) | 128 | 481.7 | 32.0 | 1.50 | 32.1 |
+| bring-up | 64 | 1,321.7 | 88 | 1.50 | 88.1 |
+| bring-up | 128 | 2,281.7 | 152 | 1.50 | 152.1 |
+
+The memory side cannot cause a ratio that is the same for a memory-bound kernel (step 3's at
+n = 64) and for compute-bound ones (step 3's at n = 128, the bring-up kernel). So the hardware ran
+exactly the cycles XSI predicts, but at about 66.7 MHz instead of the 100 MHz in the overlay's
+`.hwh` (`PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ` = 100). **This is an inference: the PL clock was not
+read on the board.** To check it, and to rerun at 100 MHz, as root in PYNQ's environment:
+
+```bash
+python3 -c "from pynq import Overlay, Clocks; Overlay('/home/ubuntu/bitap_kernel/bitap.bit'); print(Clocks.fclk0_mhz)"
+python3 -c "from pynq import Overlay, Clocks; Overlay('/home/ubuntu/bitap_kernel/bitap.bit'); Clocks.fclk0_mhz = 100; print(Clocks.fclk0_mhz)"
+```
+
+`bitap_host.py` loads the overlay itself, which may set the clock again. A rerun at 100 MHz needs
+the clock set after that load.
+
 **Run (board).** Copy `build/board/bitap/bitap_kernel/overlay` to the board and run it as in
 section 5:
 
@@ -263,11 +303,11 @@ the first. Then record as in section 9.
 | | |
 |---|---|
 | Bitap overlay, bring-up kernel, build of 2026-12-18 | built; 100 MHz met (WNS +3.468 ns); 13,524 LUTs, 9,235 FFs, 0.5 BRAM; passes the mock board |
-| Bring-up overlay on the board (`bitap_host.py`) | to be filled in on the board |
+| Bring-up overlay on the board (`bitap_host.py`), 12-20 | **PASS**: corner, rand10k; 0.757 M pairs/s at n = 64, 0.438 M at n = 128 (88.1 and 152.1 cycles per pair at 66.67 MHz; XSI: 88 and 152) |
 | Step 3's kernel with the RTL lane (`rtl_L4`), server, 2026-12-19 | passes XSI alone and inside `bitap_mmqueue.v`; out of context 100 MHz met (WNS +2.571 ns), 23,999 LUTs, 28,616 FFs (`eval/kernel_ooc.md`) |
 | Bitap overlay, step 3's kernel (`rtl_L4`), build of 2026-12-20 | built; 100 MHz met (WNS +3.727 ns); 26,899 LUTs, 31,777 FFs, 0.5 BRAM, 16 DSPs; passes the mock board (`eval/board_impl.md`) |
-| Step 3's kernel on the board (`bitap_host.py`) | to be filled in on the board |
-| A53 baseline (`eval/baseline/a53.json`) | to be filled in on the board (section 8) |
+| Step 3's kernel on the board (`bitap_host.py`), 12-20 | **PASS**: corner, rand10k, rand100k; 3.896 M pairs/s at n = 64, 2.076 M at n = 128, for K = 0 and 7 (section 6: the PL clock appears to have run at 66.7 MHz) |
+| A53 baseline (`eval/baseline/a53.json`), 12-20 | **BASELINE: PASS**: C on one A53 core, 0.314 M pairs/s (n = 64, K = 0) down to 0.056 M (n = 128, K = 7); the kernel on the board is 12× to 37× faster. edlib was not installed |
 
 ## 8. The A53 software baseline (board)
 
@@ -305,6 +345,9 @@ run on ecs04 is already committed (`eval/baseline/x86_ecs04.json`).
    the failing points), and record it in section 7.
 
 ## 9. After the board runs: record and update the documents
+
+Done on 12-20 for the runs in sections 4 to 8. The steps below stay as the procedure for any rerun,
+such as one at 100 MHz (section 6).
 
 On the ecs server, in the repository, on a new branch (`git switch -c step4-board-results`).
 

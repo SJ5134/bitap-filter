@@ -1,0 +1,49 @@
+{
+ "host": "kria",
+ "machine": "aarch64",
+ "processor": "aarch64",
+ "python": "3.10.12",
+ "numpy": "1.26.4",
+ "pairs_per_point": 100000,
+ "c_baseline": true,
+ "points": [
+  {
+   "m": 64,
+   "n": 64,
+   "K": 0,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 25075.798314451768,
+   "c_pairs_per_s": 313725.0,
+   "c_correct": true
+  },
+  {
+   "m": 64,
+   "n": 64,
+   "K": 7,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 8433.771533893667,
+   "c_pairs_per_s": 110419.0,
+   "c_correct": true
+  },
+  {
+   "m": 128,
+   "n": 128,
+   "K": 0,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 12423.779840461233,
+   "c_pairs_per_s": 159535.0,
+   "c_correct": true
+  },
+  {
+   "m": 128,
+   "n": 128,
+   "K": 7,
+   "pairs": 100000,
+   "numpy_pairs_per_s": 4215.499286872278,
+   "c_pairs_per_s": 55683.0,
+   "c_correct": true
+  }
+ ],
+ "cpu_model": "0xd03",
+ "all_correct": true
+}

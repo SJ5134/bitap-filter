@@ -1,6 +1,6 @@
 # Step 2 status: RTL systolic lane, and the board flow
 
-As of Sat 12/19 (first written Thu 12/17, night). Each item of step 2 in `execution_plan.md` is
+As of Sun 12/20 (first written Thu 12/17, night). **Step 2 is done.** Each item of step 2 in `execution_plan.md` is
 listed below, with what was done and how to rerun it. What needs the KV260, and how to do it, is in
 `board/README.md`.
 
@@ -14,14 +14,14 @@ listed below, with what was done and how to rerun it. What needs the KV260, and 
 | `rtl/bitap_lane.sv`: FIFO ports, `i` alongside, reads only while the output FIFO has room for everything in flight; tested with random backpressure | `rtl/bitap_lane.sv`, `verif/rtl/tb_bitap_lane.sv` | `verif/rtl/run_all.sh` | passes all 6 modes on step 1's corner and rand1k sets (12-19); fixed 11-cycle latency |
 | Out-of-context implementation of one lane at 100, 200 and 250 MHz; LUT, FF and fmax | `eval/ooc/`, `eval/lane_ooc.md` | `eval/ooc/run_lane_ooc.sh` | 1,272 LUTs and 3,047 FFs; timing met at every target; 316 MHz from the 250 MHz run |
 | Blackbox description of the real lane, ready for step 4 (Sat morning) | `hls/lane_rtl/`, `rtl/bitap_lane_rtl.v` | `python hls/bb_stub/bb_build.py --lane rtl --vec vectors/rand1k` | **passes** csim, synthesis and XSI, free-running and with stalls, on the 1k set |
-| Board pipe-cleaner: the bitstream and the host code | `board/hist_mmqueue/` | `board/hist_mmqueue/build.sh` | bitstream built and 100 MHz met; **not yet run on the board** |
+| Board pipe-cleaner: the bitstream and the host code | `board/hist_mmqueue/` | `board/hist_mmqueue/build.sh` | bitstream built and 100 MHz met; **on the board: `BOARD HIST: PASS`** (12-20, `board/README.md` §4) |
 
-## Needs the board (Srijan)
+## Needs the board (Srijan): done 12-20
 
-See `board/README.md`:
-1. Install the Kria Ubuntu image and Kria-PYNQ (section 1).
-2. Run `hist_mmqueue_host.py` on the board and record the result (sections 3 and 4). This is the
-   remaining "Done when" item of step 2: "the histogram jobs are correct on the board".
+1. The Kria Ubuntu image and Kria-PYNQ are installed: Ubuntu 22.04.4 LTS, PYNQ 3.0.1
+   (`board/README.md` section 4).
+2. `hist_mmqueue_host.py` ran on the board: `BOARD HIST: PASS`, all five histogram jobs correct,
+   with job 4 refused as designed (`board/README.md` section 4).
 
 ## Step 1's inputs (resolved 12-19)
 
@@ -35,5 +35,5 @@ See `board/README.md`:
 
 - [x] the array testbench passes the corner set and the 1k set: step 1's sets, 12-19.
 - [x] the lane passes its backpressure test.
-- [ ] the histogram jobs are correct on the board. Needs the board: `board/README.md`.
+- [x] the histogram jobs are correct on the board: `BOARD HIST: PASS`, 12-20 (`board/README.md` §4).
 - [x] the out-of-context numbers are recorded (`eval/lane_ooc.md`).

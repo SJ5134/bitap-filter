@@ -31,11 +31,16 @@ than K edits are rejected before the expensive alignment step. The target is the
     ([eval/lane_compare.md](eval/lane_compare.md), step 5);
   - the x86 software baseline, latency per batch, and the stage-by-stage time budget
     ([results.md](results.md), section 3);
+  - **the kernel on the KV260** (12-20): correct on corner, 10k and 100k random pairs; 3.90 M
+    pairs/s at n = 64 and 2.08 M at n = 128, which is the simulated cycles per pair at an apparent
+    66.7 MHz PL clock. The A53 baseline ran on the same board: the kernel is 12× to 37× faster
+    ([eval/board_results.md](eval/board_results.md), [results.md](results.md#on-the-board), step 4);
   - [results.md](results.md): the graded summary (interface, design, targets with PASS/FAIL,
     verification, assumptions, open items, run history), with plots in `eval/plots/` and the
     reports behind it in `eval/evidence/` (step 5).
 - **Not yet done:**
-  - runs on the board, including the A53 baseline (step 4);
+  - reading the board's PL clock, and a rerun at 100 MHz if it was 66.7 MHz (optional; needs the
+    board; [board/README.md](board/README.md) §6);
   - the fresh-clone check and the `v1.0` tag (Monday).
 
 Each section below says which parts are built and which are still planned.
@@ -345,7 +350,7 @@ output fails. The vectors all come from the golden model
 | HLS kernel, C simulation | [tb_bitap_kernel.cpp](hls/kernel/tb_bitap_kernel.cpp) via `hls/bitap_build.py --through verify_csim` | every result word, untouched memory, one response per batch, all commands queued at once; 1 and 4 lanes, HLS lane and the RTL lane's C model | **pass** on corner, rand1k, rand10k, `bj:corner`, `bj:perf_small` under [hls/host_sim/](hls/host_sim/) (g++, FIFOs at their depths); **pass** under Vitis csim, 4 lanes, corner and rand10k (12-19, ecs04) |
 | HLS kernel, synthesis and XSI | `hls/bitap_build.py` (XSI through `board/bitap/mm_build.py`) | as the bring-up kernel's rows: the kernel alone, and inside `bitap_mmqueue.v` with commands back to back and 2,000 cycles apart | **pass**, 4 lanes, HLS lane: corner, rand10k, `bj:perf_small` (12-19) |
 | **Kernel with the RTL lane** (`LANE_RTL`, step 4) | `hls/bitap_build.py --lane rtl` | the same tests, unchanged: lanecheck and Vitis csim run the lane's C model; XSI runs the RTL lane ([bitap_lane.sv](rtl/bitap_lane.sv)) in all four lanes | **pass**, 4 lanes: lanecheck and Vitis csim on corner and rand10k; XSI on corner, rand10k, `bj:perf_small`, alone and inside `bitap_mmqueue.v` (12-19). [Table](hls/lane_rtl/README.md#results-in-the-kernel-vitisvivado-20261-ecs04-12-19) |
-| Board | [board/bitap_host.py](board/bitap_host.py) on the KV260 | corner, rand10k, rand100k; pairs/s | **not run yet** ([board/README.md](board/README.md)) |
+| Board | [board/bitap_host.py](board/bitap_host.py) on the KV260 | the XSI checks on corner, rand10k, rand100k: every result word, untouched memory, one response per batch; pairs/s | **pass**, all three sets, and the pipe-cleaner and bring-up overlay too (12-20). [eval/board_results.md](eval/board_results.md), [board/README.md](board/README.md) §4–8 |
 
 ## 6. Results and comparison with the goals
 
@@ -418,7 +423,7 @@ which caps both kernels near 130–135 MHz. Alone, both lanes reach about 320 MH
 LUTs, not registers, are the scarcer resource (the kernel uses 20.5% of the LUTs and 12.2% of the
 registers), so the RTL lane's smaller LUT count is what decides for it.
 
-### 6.3 Throughput in simulation (XSI)
+### 6.3 Throughput in simulation (XSI) and on the board
 
 | Design | Set | Cycles | Cycles per pair | Pairs/s at 100 MHz | Source |
 |---|---|---|---|---|---|
@@ -426,6 +431,8 @@ registers), so the RTL lane's smaller LUT count is what decides for it.
 | RTL lane | `full` mode | | 1 token per cycle, latency 11 | | `tb_bitap_lane.sv` |
 | **Kernel, 4 lanes, HLS lane** (`hls_L4`) | perf_small, as above | 196,175 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
 | **Kernel, 4 lanes, RTL lane** (`rtl_L4`) | perf_small, as above | 196,185 | **17.1** at `n = 64`, **32.0** at `n = 128` (K = 0 and 7 alike) | **5.86 M / 3.12 M** | [eval/timing_sim.md](eval/timing_sim.md) |
+| **The same kernel on the KV260**, measured | perf, 100,000 pairs per point, `K` = 0 and 7 | | 17.1 / 32.1 at the apparent 66.7 MHz clock (256.7 / 481.7 ns per pair) | **3.90 M / 2.08 M** measured | [eval/board_results.md](eval/board_results.md) |
+| Bring-up kernel on the KV260, measured | perf, as above | | 88.1 / 152.1 at 66.7 MHz | 0.757 M / 0.438 M measured | [eval/board_results.md](eval/board_results.md) |
 
 The two kernels differ by 10 cycles in total: the RTL lane's latency of 11 cycles, against the HLS
 lane's 2, delays the first batch once, and after that tokens stream through either lane at one per
@@ -437,11 +444,17 @@ cycle.
 - **Latency.** A refused or empty batch takes 45 cycles from command to response, through the
   queues. One pair takes 72 + n cycles with the RTL lane and 62 + n with the HLS lane: 2.0 µs at
   n = 128 ([eval/timing_sim.md](eval/timing_sim.md), "Latency per batch").
-- **Against a CPU.** One core of the ecs04 server (Xeon Gold 6338N, 2.2 GHz) running the same
-  bit-parallel algorithm in C filters 1.65 M pairs/s at n = 64, K = 0 and 0.23 M at n = 128, K = 7.
-  The kernel is 3.6× to 12.6× faster than the fastest CPU method at each point
-  ([results.md](results.md#against-a-cpu),
-  [eval/baseline/x86_ecs04.json](eval/baseline/x86_ecs04.json)). The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
+- **On the board.** Both kernels run on the KV260 at 1.50–1.51× their XSI time at 100 MHz, at
+  every point. That is exactly XSI's cycle counts at 66.67 MHz, so the PL clock appears to have
+  been about 66.7 MHz rather than the 100 MHz in the overlay. It was not read on the board
+  ([results.md](results.md#on-the-board), [board/README.md](board/README.md) §6).
+- **Against a CPU.** Measured on the board, the kernel is 12× to 37× faster than the same
+  bit-parallel algorithm in C on one of the board's A53 cores, and 2.4× to 8.4× faster than the
+  fastest method on one core of the ecs04 server (Xeon Gold 6338N, 2.2 GHz)
+  ([results.md](results.md#against-a-cpu), [eval/baseline/a53.json](eval/baseline/a53.json),
+  [eval/baseline/x86_ecs04.json](eval/baseline/x86_ecs04.json)).
+
+The bring-up kernel takes `n + 24` cycles per pair, not `n`. Its single compute task runs the
 16-cycle `LOAD`, the mask build and the `n`-cycle `STEP` loop one after another for each pair.
 The planned task split (section 3.1) overlaps those stages, which is what takes a lane to `n`
 cycles per pair.
@@ -450,12 +463,12 @@ cycles per pair.
 
 | Goal | Target | Measured so far | Status |
 |---|---|---|---|
-| Clock | 100 MHz | the overlay with the real kernel closes 100 MHz (WNS +3.727 ns); both four-lane kernels close it out of context (WNS +2.571 ns with the RTL lane, +2.332 ns with the HLS lane); both lanes alone reach about 320 MHz | **met** |
+| Clock | 100 MHz | the overlay with the real kernel closes 100 MHz (WNS +3.727 ns); both four-lane kernels close it out of context (WNS +2.571 ns with the RTL lane, +2.332 ns with the HLS lane); both lanes alone reach about 320 MHz. On the board the PL clock appears to have run at 66.7 MHz (section 6.3) | **met** (timing closure) |
 | Lane throughput | II = 1 | the RTL lane reads every cycle (`full` mode); the HLS lane's `TOKENS` loop and every other loop in the kernel reach II = 1 ([eval/kernel_ooc.md](eval/kernel_ooc.md)) | met |
 | Lane latency | ≤ 12 | 11 cycles, fixed | met |
-| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI, with either lane (four lanes); the one-task stand-in gives 88 / 152 | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); board pending |
+| Kernel throughput | 16 / 32 cycles per pair (`n` = 64 / 128) | 17.1 / 32.0 in XSI, with either lane (four lanes); the one-task stand-in gives 88 / 152. On the KV260: the same cycles per pair (17.1 / 32.1 at the apparent 66.7 MHz clock), 3.90 M / 2.08 M pairs/s | `n = 128` met; `n = 64` 7% over (the lanes reach `n`/4 exactly at `n = 128`, so the extra cycle is likely on the read side); the board confirms the cycle counts |
 | Resource budget | ≤ 75% of each K26 PL resource: 87,840 LUTs, 175,680 registers, 108 BRAM tiles, 936 DSPs | the whole overlay with the real kernel: 26,899 LUTs (23.0%), 31,777 registers (13.6%), 0.5 BRAM tile (0.3%), 16 DSPs (1.3%) ([eval/board_impl.md](eval/board_impl.md)). With the HLS lane instead, the kernel alone is 5,588 LUTs larger | **met**: 31% of the LUT budget, the most used |
-| Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top, with the HLS lane and with the RTL lane; corner and rand1k pass at every other level built | met in simulation; board pending |
+| Correctness | corner + 10k, one response per batch | the four-lane kernel passes corner and 10k in Vitis csim and XSI, alone and inside the memory-mapped top, with the HLS lane and with the RTL lane; on the KV260 the RTL-lane kernel passes corner, 10k and 100k; corner and rand1k pass at every other level built | **met**, in simulation and on the board |
 
 ## 7. Reproducing the results
 
@@ -514,7 +527,7 @@ and stops at the first failure:
 | [vectors/](vectors/) | step 1's corner and rand1k sets (rand10k, rand100k regenerated) | [docs/interfaces.md](docs/interfaces.md) §5 |
 | [hls/kernel/](hls/kernel/), [hls/bitap_build.py](hls/bitap_build.py) | the HLS kernel `bitap_kernel`: tasks, HLS lane, testbenches; build, csim, synthesis, XSI | [plans/step3_status.md](plans/step3_status.md) |
 | [hls/host_sim/](hls/host_sim/) | a g++ model of `hls::stream`/`hls::task` for checking the kernel without Vitis | [hls_stream.h](hls/host_sim/hls_stream.h) |
-| [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches; the x86 result [x86_ecs04.json](eval/baseline/x86_ecs04.json) | [bitap_baseline.py](eval/baseline/bitap_baseline.py), [results.md](results.md#against-a-cpu) |
+| [eval/baseline/](eval/baseline/) | the software baseline: C, NumPy and edlib on the board's throughput batches; the results [x86_ecs04.json](eval/baseline/x86_ecs04.json) and [a53.json](eval/baseline/a53.json) (the KV260's A53) | [bitap_baseline.py](eval/baseline/bitap_baseline.py), [results.md](results.md#against-a-cpu) |
 | [rtl/](rtl/) | the systolic lane (`bitap_pkg.sv`, `bitap_pe.sv`, `bitap_array.sv`, `bitap_lane.sv`), its blackbox wrapper `bitap_lane_rtl.v`, and the board top `bitap_mmqueue.v` | [rtl/README.md](rtl/README.md) |
 | [verif/rtl/](verif/rtl/) | xsim testbenches for the array and the lane, the interim vector generator, `run_all.sh` | [rtl/README.md](rtl/README.md#tests-verifrtl-xsim) |
 | [hls/lane_rtl/](hls/lane_rtl/) | the RTL lane's HLS blackbox description and C model; `hls/bitap_build.py` makes one copy per lane from them | [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
@@ -523,7 +536,7 @@ and stops at the first failure:
 | [board/bitap/](board/bitap/) | block design Tcl, overlay build, XSI tests of the kernel and memory-mapped top, mock board, report generator | [board/README.md](board/README.md) |
 | [board/](board/) | `bitap_host.py`, `bitap_jobs.py` (packing, commands, batch golden, vector sets), notebook | [board/README.md](board/README.md) |
 | [board/hist_mmqueue/](board/hist_mmqueue/) | the course's histogram overlay, rebuilt for the K26 as a board pipe-cleaner | [board/README.md](board/README.md) §2 |
-| [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI) | |
+| [eval/](eval/) | out-of-context scripts ([eval/ooc/](eval/ooc/)) and their tables, [eval/lane_ooc.md](eval/lane_ooc.md) (the RTL lane) and [eval/kernel_ooc.md](eval/kernel_ooc.md) (both kernels, with the HLS estimates and loop IIs); [eval/timing_sim.md](eval/timing_sim.md) (cycles per pair in XSI); [eval/board_impl.md](eval/board_impl.md) and [eval/board_results.md](eval/board_results.md) (the overlay's implementation, and the runs on the KV260) | |
 | [slides/](slides/) | the plan presentation and its talking points | |
 
 | [results.md](results.md) | the graded summary | |
@@ -537,13 +550,14 @@ From [plans/execution_plan.md](plans/execution_plan.md), with its cut-offs:
 - **Step 1:** done. The RTL tests pass on `vectors/` (12-19).
 - **Step 3:** done (Vitis csim, synthesis, XSI on corner and 10k, `eval/timing_sim.md`; HLS and
   post-route LUT/FF/fmax and loop IIs in `eval/kernel_ooc.md`).
-- **Step 4:** the RTL lane is in the kernel and passes XSI (12-19); the overlay is built from
-  `rtl_L4` and `eval/board_impl.md` written (12-20). Left, all on the board: run it on the KV260
-  for correctness and pairs/s (n ∈ {64, 128}, K ∈ {0, 7}), run the A53 software baseline, and
-  write `eval/board_results.md` ([plans/step4_status.md](plans/step4_status.md) has the runbook).
-- **Step 5:** `results.md`, its plots, the lane comparison, the x86 baseline and the evidence
-  copy are done. Left: the board numbers when they exist, the n = 64 throughput gap
-  ([results.md](results.md), "Open Items"), and the fresh-clone check before the `v1.0` tag.
+- **Step 4:** done. The RTL lane is in the kernel and passes XSI (12-19); the overlay is built
+  from `rtl_L4` (12-20); on the KV260 it is correct and measured, and the A53 baseline ran (12-20,
+  [plans/step4_status.md](plans/step4_status.md)). Optional, on the board: read the PL clock, which
+  appears to have been 66.7 MHz, and rerun the perf sets at 100 MHz
+  ([board/README.md](board/README.md) §6).
+- **Step 5:** `results.md`, its plots, the lane comparison, both baselines, the board numbers and
+  the evidence copy are done. Left: the n = 64 throughput gap ([results.md](results.md), "Open
+  Items"), and the fresh-clone check before the `v1.0` tag.
 - **Resource budget:** set on 12-20 at 75% of each K26 PL resource (section 4), and met.
 
 ## 10. Credits
