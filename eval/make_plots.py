@@ -8,7 +8,9 @@
   lanes.png            the two lanes: LUTs and registers per lane in the kernel, fmax alone
                        (eval/kernel_ooc.md, eval/lane_ooc.md, eval/lane_compare.md when it exists)
   kernel_luts.png      post-route LUTs per task, both kernels                  (eval/kernel_ooc.md)
-  baseline.png         FPGA kernel against the CPU baselines, if eval/baseline/*.json exist
+  baseline.png         FPGA kernel against the CPU baselines, if eval/baseline/*.json exist; with the
+                       kernel's KV260 measurement when eval/evidence/board/bitap_kernel/bitap_results.json
+                       exists
 """
 from __future__ import annotations
 
@@ -178,25 +180,34 @@ def baseline() -> bool:
     for r in rows(t, "rtl_L4"):
         fpga[(int(r[1]), int(r[2]))] = num(r[6]) * 1e6
     pts = [(64, 0), (64, 7), (128, 0), (128, 7)]
-    series = [("FPGA kernel, 4 RTL lanes, 100 MHz (XSI)", RTL, [fpga.get(p) for p in pts])]
-    cols = [CPU, BRINGUP]
-    for f, col in zip(files, cols):
+    # (label, colour, values, hatch): the simulated kernel hatched, measured bars solid
+    series = [("FPGA kernel, 4 RTL lanes, 100 MHz (XSI)", RTL, [fpga.get(p) for p in pts], "///")]
+    board = EVAL / "evidence" / "board" / "bitap_kernel" / "bitap_results.json"
+    if board.exists():
+        meas = {(r["n"], r["K"]): r["pairs_per_s"] for r in json.loads(board.read_text())["sets"].get("perf", [])}
+        series.append(("FPGA kernel on the KV260, measured", RTL, [meas.get(p) for p in pts], None))
+    cpu_names = {"0xd03": "Arm Cortex-A53 (KV260)"}       # /proc/cpuinfo gives the A53 as a part number
+    cols = {"x86_64": CPU}                                  # each machine keeps its colour across versions
+    for f in files:
         d = json.loads(f.read_text())
+        col = cols.get(d["machine"], BRINGUP)
         by = {(p["n"], p["K"]): p.get("c_pairs_per_s") for p in d["points"]}
-        series.append((f"CPU, C, 1 core: {d.get('cpu_model') or d['machine']}", col, [by.get(p) for p in pts]))
+        name = cpu_names.get(d.get("cpu_model"), d.get("cpu_model") or d["machine"])
+        series.append((f"CPU, C, 1 core: {name}", col, [by.get(p) for p in pts], None))
     fig, ax = plt.subplots(figsize=(8.4, 4.2), dpi=150)
     w = 0.8 / len(series)
-    for k, (name, col, ys) in enumerate(series):
+    for k, (name, col, ys, hatch) in enumerate(series):
         xs = [i + (k - (len(series) - 1) / 2) * w for i in range(len(pts))]
-        bars = ax.bar([x for x, y in zip(xs, ys) if y], [y / 1e6 for y in ys if y], w, color=col, edgecolor="white",
-                      linewidth=2, label=name)
+        bars = ax.bar([x for x, y in zip(xs, ys) if y], [y / 1e6 for y in ys if y], w,
+                      color="white" if hatch else col, edgecolor=col if hatch else "white", hatch=hatch,
+                      linewidth=1.2 if hatch else 2, label=name)
         label_bars(ax, bars, "{:,.2f}", pad=0.005)
     ax.set_xticks(range(len(pts)), [f"n = {n}, K = {k}" for n, k in pts])
     style(ax, "M pairs/s")
     ax.set_title("FPGA kernel against the software baseline", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, fontsize=8.5)
-    fig.text(0.01, 0.01, "Sources: eval/timing_sim.md; eval/baseline/*.json (eval/baseline/bitap_baseline.py)",
-             fontsize=7.5, color=INK2)
+    fig.text(0.01, 0.01, "Sources: eval/timing_sim.md; eval/evidence/board/bitap_kernel/bitap_results.json; "
+             "eval/baseline/*.json (eval/baseline/bitap_baseline.py)", fontsize=7.5, color=INK2)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(OUT / "baseline.png")
     plt.close(fig)

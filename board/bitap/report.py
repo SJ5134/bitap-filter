@@ -63,8 +63,9 @@ def results(files: list[Path]) -> str:
     out = ["# Bitap overlay on the KV260: board results", ""]
     for f in files:
         r = json.loads(f.read_text())
+        src = f.resolve().relative_to(ROOT) if f.resolve().is_relative_to(ROOT) else f
         out += [f"## {r.get('overlay', f.name)} ({r.get('date', '')})", "",
-                f"Overall: {'PASS' if r.get('passed') else 'FAIL'}. Queues at {r.get('base')}.", "",
+                f"Overall: {'PASS' if r.get('passed') else 'FAIL'}. Queues at {r.get('base')}. Source: `{src}`.", "",
                 "| Set | Batches | Pairs | Time (ms) | Result |", "|---|---|---|---|---|"]
         perf = None
         for name, s in r["sets"].items():
@@ -76,9 +77,10 @@ def results(files: list[Path]) -> str:
         if perf:
             out += ["", f"Throughput ({perf[0]}): one batch alone in the kernel, wall time from the first "
                     "command word to its response, median of the runs.", "",
-                    "| m | n | K | Pairs | Time (ms) | M pairs/s | Result |", "|---|---|---|---|---|---|---|"]
+                    "| m | n | K | Pairs | Time (ms) | ns per pair | M pairs/s | Result |", "|---|---|---|---|---|---|---|---|"]
             for row in perf[1]:
                 out.append(f"| {row['m']} | {row['n']} | {row['K']} | {row['pairs']} | {row['seconds'] * 1e3:.2f} | "
+                           f"{row['seconds'] * 1e9 / row['pairs']:.1f} | "
                            f"{row['pairs_per_s'] / 1e6:.3f} | {'PASS' if row['passed'] else 'FAIL'} |")
         out.append("")
     return "\n".join(out)

@@ -1,11 +1,14 @@
 # Step 4 status: RTL lane in the kernel, and the kernel on the board
 
-As of Sun 12/20 (first written Fri 12/18). The plan's step 4 (`execution_plan.md`) has
-three kinds of work:
+As of Sun 12/20, evening (first written Fri 12/18). **Step 4 is done.** The plan's step 4
+(`execution_plan.md`) has three kinds of work:
 - work that needs neither step 3's kernel nor the board: done (first table);
 - work that needed step 3's kernel: the lane swap, XSI behind the queues, the kernel's
   implementation numbers and the bitstream are done (second table);
-- work that needs the board (`board/README.md`).
+- work that needs the board: done on Sun 12/20, before the board cut-off (third table).
+
+"Done when" (Mon 12/21 10:00): the kernel with the RTL lane passing XSI, board correctness,
+pairs/s on the board and the A53 baseline, all committed with their numbers. All four are met.
 
 ## Done (no board, no step 3)
 
@@ -52,7 +55,23 @@ is unchanged by this: it was rerun through g++ csim (1 lane) and Vitis csim (2 l
 **Which kernel goes on the board.** Both passed. The plan chose the RTL systolic lane (README,
 section 3.2), so the overlay should be built from `rtl_L4`.
 
-## Runbook (what is left)
+## Done on the board (Sun 12/20)
+
+| Plan item | Where | Result |
+|---|---|---|
+| Kria Ubuntu image and Kria-PYNQ | `board/README.md` §1, §4 | Ubuntu 22.04.4 LTS, PYNQ 3.0.1 |
+| Pipe-cleaner (`hist_mmqueue`) | `board/README.md` §3, §4 | `BOARD HIST: PASS` |
+| Bring-up overlay | `board/README.md` §5, §7 | `BOARD BITAP: PASS` on corner and rand10k; 0.757 M / 0.438 M pairs/s |
+| **The RTL-lane kernel (`rtl_L4`): correctness and pairs/s** | `board/README.md` §6, `eval/board_results.md` | `BOARD BITAP: PASS` on corner, rand10k and rand100k; **3.90 M pairs/s at n = 64, 2.08 M at n = 128**, for K = 0 and 7 |
+| A53 software baseline | `board/README.md` §8, `eval/baseline/a53.json` | `BASELINE: PASS`; the kernel is 12× to 37× faster than C on one A53 core |
+| Results back in the repository | `board/README.md` §9 | `eval/board_results.md`; the JSON files in `eval/evidence/board/`; README, `results.md` and this page updated |
+
+The board's times are 1.50× XSI's cycles at 100 MHz at every point, for both kernels: the hardware
+runs exactly the simulated cycles per pair, but the PL clock appears to have been about 66.7 MHz
+(inferred; not read on the board). `board/README.md` §6 has the commands to read the clock and to
+rerun at 100 MHz. That rerun is optional and is the only open board item.
+
+## Runbook (as run)
 
 1. ~~Swap the lane~~: done (above).
 2. ~~The kernel behind the queues~~: done for both kernels (above).
@@ -61,19 +80,16 @@ section 3.2), so the overlay should be built from `rtl_L4`.
    board/bitap/build_overlay.sh build/hls/rtl_L4/proj/sol/syn/verilog bitap_kernel
    python board/bitap/report.py impl build/board/bitap/bitap_kernel
    ```
-4. **Board** (cut-off Sun midnight): copy `build/board/bitap/bitap_kernel/overlay` and run
+4. ~~**Board** (cut-off Sun midnight)~~: done 12-20 (table above). Copy `build/board/bitap/bitap_kernel/overlay` and run
    `bitap_host.py` (`board/README.md` section 6). Run Siddh's baseline script on the A53 from
    a clone of the repo (`board/README.md` section 8):
    `python3 eval/baseline/bitap_baseline.py --pairs 100000 --out eval/baseline/a53.json`.
-5. **Monday 10:00:** copy the results back, make `eval/board_results.md`, and update every page
+5. ~~**Monday 10:00**~~: done 12-20. Copy the results back, make `eval/board_results.md`, and update every page
    that says "pending": `board/README.md` section 9 lists the commands and the pages
    (`eval/board_impl.md` is already committed).
 
 ## Needs the board
 
-See `board/README.md`:
-1. Install the Kria Ubuntu image and Kria-PYNQ (section 1).
-2. The pipe-cleaner (section 3).
-3. The bring-up overlay (section 5). It tests the host code and the Bitap overlay's address map on
-   hardware before the real kernel arrives, so that a board problem on Sunday is not also a
-   first-contact problem.
+All done on 12-20 (table above): the install (`board/README.md` §1), the pipe-cleaner (§3), the
+bring-up overlay (§5), the real kernel (§6) and the A53 baseline (§8). Optional: the PL clock check
+and a rerun at 100 MHz (§6).

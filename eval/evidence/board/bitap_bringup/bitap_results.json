@@ -1,0 +1,70 @@
+{
+ "overlay": "/home/ubuntu/bitap_bringup/bitap.bit",
+ "base": "0xa0000000",
+ "date": "2026-12-21 01:47",
+ "sets": {
+  "corner": {
+   "jobs": 35,
+   "pairs": 118,
+   "seconds": 0.0033424660000491713,
+   "pairs_per_s": 35303.2760836652,
+   "responses": 35,
+   "passed": true,
+   "failures": [],
+   "buffer_phys": "0x379b0000"
+  },
+  "rand10k": {
+   "jobs": 100,
+   "pairs": 10000,
+   "seconds": 0.0145841109997491,
+   "pairs_per_s": 685677.7214718153,
+   "responses": 100,
+   "passed": true,
+   "failures": [],
+   "buffer_phys": "0x38300000"
+  },
+  "perf": [
+   {
+    "m": 64,
+    "n": 64,
+    "K": 0,
+    "pairs": 100000,
+    "seconds": 0.13217275199986034,
+    "pairs_per_s": 756585.5933763538,
+    "passed": true,
+    "failures": []
+   },
+   {
+    "m": 64,
+    "n": 64,
+    "K": 7,
+    "pairs": 100000,
+    "seconds": 0.1321697729999869,
+    "pairs_per_s": 756602.6462042113,
+    "passed": true,
+    "failures": []
+   },
+   {
+    "m": 128,
+    "n": 128,
+    "K": 0,
+    "pairs": 100000,
+    "seconds": 0.22816552099993714,
+    "pairs_per_s": 438278.3146276845,
+    "passed": true,
+    "failures": []
+   },
+   {
+    "m": 128,
+    "n": 128,
+    "K": 7,
+    "pairs": 100000,
+    "seconds": 0.2281731729999592,
+    "pairs_per_s": 438263.6165559125,
+    "passed": true,
+    "failures": []
+   }
+  ]
+ },
+ "passed": true
+}

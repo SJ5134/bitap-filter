@@ -14,9 +14,12 @@ lane with one level per processing element. In simulation at 100 MHz the four-la
 **3.12 M pairs/s at n = 128** (target met) and **5.86 M pairs/s at n = 64** (target 6.25 M: 6% short).
 Every result word is bit-exact against the golden model on the corner set and 10,000 random pairs, at
 every level from the RTL array up to the kernel inside its memory-mapped shell. The four-lane kernel
-with RTL lanes uses **23,999 LUTs (20.5% of the K26)**. Against the same bit-parallel algorithm in C
-on one core of a 2.2 GHz Xeon, it is **3.6× to 12.6× faster** (section 3, "Against a CPU"). Board runs
-are pending (Open Items).
+with RTL lanes uses **23,999 LUTs (20.5% of the K26)**. **On the KV260** every result is correct on
+the corner set, 10,000 and 100,000 random pairs. It filters **3.90 M pairs/s at n = 64 and 2.08 M
+at n = 128**, exactly the simulated cycles per pair at what appears to be a 66.7 MHz PL clock
+(section 3, "On the board"). Measured on the board, that is **12× to 37× faster** than the same
+bit-parallel algorithm in C on one of the board's A53 cores, and 2.4× to 8.4× faster than one core
+of a 2.2 GHz Xeon (section 3, "Against a CPU").
 
 ![Kernel throughput](eval/plots/throughput.png)
 
@@ -111,14 +114,14 @@ Targets from [README](README.md) section 4 (from the initial and execution plans
 | Target | Spec | Measured | Verdict | Source |
 |---|---|---|---|---|
 | Correctness | every result word equals the golden model's on the corner set and 10k random pairs; one response per batch, in order | bit-exact on corner (81 batches, 198 pairs) and rand10k (500 batches, 10,000 pairs) for both kernels, in Vitis csim and XSI, alone and inside the memory-mapped shell | **PASS** (simulation) | [eval/evidence/hls/](eval/evidence/hls/), [eval/evidence/xsi/](eval/evidence/xsi/), [hls/lane_rtl/README.md](hls/lane_rtl/README.md) |
-| Clock | 100 MHz on the K26 | the KV260 overlay with the RTL-lane kernel: WNS +3.727 ns, WHS +0.010 ns. The kernels alone, out of context: WNS +2.571 ns (RTL lane), +2.332 ns (HLS lane) | **PASS** | [eval/board_impl.md](eval/board_impl.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
+| Clock | 100 MHz on the K26 | the KV260 overlay with the RTL-lane kernel: WNS +3.727 ns, WHS +0.010 ns. The kernels alone, out of context: WNS +2.571 ns (RTL lane), +2.332 ns (HLS lane). On the board the PL clock appears to have run at 66.7 MHz (section 3, "On the board") | **PASS** (timing closure) | [eval/board_impl.md](eval/board_impl.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Lane throughput | 1 base per cycle (II = 1), any K ≤ 7 | RTL lane reads every cycle; HLS lane's `TOKENS` and every other loop II = 1 | **PASS** | [rtl/README.md](rtl/README.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Lane latency | ≤ 12 cycles | RTL 11 (fixed), HLS 2 | **PASS** | [rtl/README.md](rtl/README.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Kernel throughput, n = 128 | ≤ 32 cycles per pair (3.12 M pairs/s) | 32.0 (3.12 M pairs/s) | **PASS** | [eval/timing_sim.md](eval/timing_sim.md) |
 | Kernel throughput, n = 64 | ≤ 16 cycles per pair (6.25 M pairs/s) | 17.1 (5.86 M pairs/s) | **FAIL** (7% over; Open Items) | [eval/timing_sim.md](eval/timing_sim.md) |
 | Resource budget | the whole design on the board uses ≤ 75% of each K26 PL resource: 87,840 LUTs, 175,680 registers, 108 BRAM tiles, 936 DSPs (team budget, set 12-20, so a quarter of each resource stays free for place and route) | the overlay: 26,899 LUTs (23.0%), 31,777 registers (13.6%), 0.5 BRAM tile, 16 DSPs; the kernel inside it is 23,996 LUTs | **PASS** (31% of the LUT budget) | [eval/board_impl.md](eval/board_impl.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
 | Design options | HLS lane against RTL lane: LUTs, registers, fmax | both lanes alone at 10, 5 and 4 ns, and inside the four-lane kernel: fmax 323.9 against 315.8 MHz; 2,755 against 1,356 LUTs per lane in the kernel | **DONE** | [eval/lane_compare.md](eval/lane_compare.md), [eval/kernel_ooc.md](eval/kernel_ooc.md) |
-| On the board | correctness and pairs/s on the KV260; A53 baseline | not run yet | **PENDING** | [plans/step4_status.md](plans/step4_status.md) |
+| On the board | correctness and pairs/s on the KV260; A53 baseline | correct on corner, rand10k and rand100k; 3.90 M pairs/s (n = 64) and 2.08 M (n = 128), which is XSI's cycles per pair at about 66.7 MHz; A53 baseline run | **PASS** (correctness, cycles per pair); pairs/s at the board's apparent 66.7 MHz, not 100 MHz | [eval/board_results.md](eval/board_results.md), [board/README.md](board/README.md) §6 |
 
 ### Where the time goes
 
@@ -171,28 +174,62 @@ m and K do not change it.
 - **Pairs of one lane** follow each other: 5 pairs at n = 128 put two pairs in lane 0, so they take
   about 2n more than the fixed part.
 
+### On the board
+
+The KV260, Ubuntu 22.04.4 and PYNQ 3.0.1, on Sun 12/20 (runs and records:
+[board/README.md](board/README.md) sections 4 to 8; tables: [eval/board_results.md](eval/board_results.md),
+from [eval/evidence/board/](eval/evidence/board/)):
+- **Pipe-cleaner (the course's `hist_mmqueue`):** `BOARD HIST: PASS`.
+- **Bring-up overlay:** `BOARD BITAP: PASS` on corner and rand10k.
+- **The RTL-lane kernel:** `BOARD BITAP: PASS` on corner (35 batches), rand10k (100 batches,
+  10,000 pairs) and rand100k (100 batches, 100,000 pairs). Every result word, the untouched memory
+  and one response per batch were checked.
+
+Throughput, one 100,000-pair batch at a time (median of three runs), against XSI:
+
+| Kernel | n | Board: M pairs/s | Board: ns per pair | XSI: cycles per pair | Board ÷ (XSI cycles at 100 MHz) | Board time in cycles at 66.67 MHz |
+|---|---|---|---|---|---|---|
+| `rtl_L4` | 64 | **3.896** | 256.7 | 17.1 | 1.50 | 17.1 |
+| `rtl_L4` | 128 | **2.076** | 481.7 | 32.0 | 1.50 | 32.1 |
+| bring-up | 64 | 0.757 | 1,321.7 | 88 | 1.50 | 88.1 |
+| bring-up | 128 | 0.438 | 2,281.7 | 152 | 1.50 | 152.1 |
+
+K = 0 and K = 7 give the same times on the board, as in XSI. The board is 1.50–1.51× slower than
+XSI at 100 MHz at all eight points, for both kernels:
+- **Not the memory side.** A memory limit would slow the memory-bound point (`rtl_L4` at n = 64)
+  much more than the compute-bound ones (`rtl_L4` at n = 128, the bring-up kernel).
+- **The clock.** The board's times are XSI's cycle counts at 66.67 MHz, within 1%.
+- **So** the hardware ran exactly the cycles the simulation predicts, but the PL clock appears to
+  have been about 66.7 MHz, not the 100 MHz in the overlay's `.hwh`. **The clock was not read on the
+  board, so this is an inference.** [board/README.md](board/README.md) §6 gives the commands to read
+  it and to set 100 MHz. At 100 MHz the board should reach XSI's 5.86 M and 3.12 M pairs/s.
+
 ### Against a CPU
 
-The board's throughput batches (100,000 pairs per point, m = n), filtered on one core of the ecs04
-server (Intel Xeon Gold 6338N, 2.2 GHz) by [eval/baseline/bitap_baseline.py](eval/baseline/bitap_baseline.py).
-Every result of every method is checked against the golden model. Source:
-[eval/baseline/x86_ecs04.json](eval/baseline/x86_ecs04.json). The kernel's numbers are from XSI at
-100 MHz (`rtl_L4`, [eval/timing_sim.md](eval/timing_sim.md)), not yet from the board. The A53
-baseline is pending.
+The board's throughput batches (100,000 pairs per point, m = n), filtered on one CPU core by
+[eval/baseline/bitap_baseline.py](eval/baseline/bitap_baseline.py):
+- one of the KV260's own Arm Cortex-A53 cores ([eval/baseline/a53.json](eval/baseline/a53.json));
+- one core of the ecs04 server, an Intel Xeon Gold 6338N at 2.2 GHz
+  ([eval/baseline/x86_ecs04.json](eval/baseline/x86_ecs04.json)).
 
-| n | K | Kernel, 4 RTL lanes, 100 MHz | C, bit-parallel, 1 core | edlib (infix), 1 core | NumPy, 1 core | Kernel ÷ fastest CPU method |
-|---|---|---|---|---|---|---|
-| 64 | 0 | 5.86 M pairs/s | 1.65 M | 0.38 M | 0.17 M | **3.6×** |
-| 64 | 7 | 5.88 M | 0.47 M | 0.37 M | 0.06 M | **12.5×** |
-| 128 | 0 | 3.12 M | 0.84 M | 0.26 M | 0.07 M | **3.7×** |
-| 128 | 7 | 3.12 M | 0.23 M | 0.25 M | 0.02 M | **12.6×** |
+Every result of every method is checked against the golden model. The kernel's column is measured
+on the KV260 ([eval/board_results.md](eval/board_results.md)). At the simulated 100 MHz
+([eval/timing_sim.md](eval/timing_sim.md)) every kernel figure, and every ratio, would be 1.5× higher.
+
+| n | K | Kernel on the KV260 | A53: C, 1 core | Xeon: C, 1 core | Xeon: edlib (infix), 1 core | Kernel ÷ A53 | Kernel ÷ fastest Xeon method |
+|---|---|---|---|---|---|---|---|
+| 64 | 0 | 3.90 M pairs/s | 0.31 M | 1.65 M | 0.38 M | **12.4×** | **2.4×** |
+| 64 | 7 | 3.90 M | 0.11 M | 0.47 M | 0.37 M | **35.3×** | **8.3×** |
+| 128 | 0 | 2.08 M | 0.16 M | 0.84 M | 0.26 M | **13.0×** | **2.5×** |
+| 128 | 7 | 2.08 M | 0.056 M | 0.23 M | 0.25 M | **37.3×** | **8.4×** |
 
 ![Kernel against the CPU](eval/plots/baseline.png)
 
 The kernel's rate does not depend on K, because each lane computes all eight levels at every base.
 The C code computes K + 1 levels per base, so its rate falls as K grows. At n = 128 and K = 7,
-edlib overtakes it (0.25 M against 0.23 M pairs/s). This compares one kernel with one CPU core; the C baseline is
-single-threaded.
+edlib overtakes it on the Xeon (0.25 M against 0.23 M pairs/s). edlib was not installed on the
+board, and NumPy is slower than C on both CPUs (the JSON files). This compares one kernel with one
+CPU core; the C baseline is single-threaded.
 
 ## 4. Verification
 
@@ -213,7 +250,7 @@ refused batches (m or n = 0 or 129, K = 8), empty batches and every 16-base word
 | Kernel, RTL | XSI (`tb_xsi_bitap_kernel.cpp`) | the synthesized RTL, same checks | **PASS**, both kernels, corner, rand10k, perf_small | [eval/evidence/xsi/](eval/evidence/xsi/) |
 | Kernel in its shell | XSI (`tb_xsi_bitap_mmqueue.cpp`) | inside `bitap_mmqueue.v` with a host model; commands back to back and 2,000 cycles apart | **PASS**, both kernels, every set | [eval/evidence/xsi/](eval/evidence/xsi/), [plans/step4_status.md](plans/step4_status.md) |
 | Host code | `mock_board.py` | `bitap_host.py` against a simulated board; injected faults reported as FAIL without hanging. Also the built overlay directory for `rtl_L4`, with its own host code and vectors | **PASS**; the `rtl_L4` overlay on corner, rand10k and perf (4 × 100,000 pairs), 12-20 | [board/README.md](board/README.md) §6 |
-| Board | `bitap_host.py` on the KV260 | corner, rand10k, rand100k; pairs/s | **PENDING** | [plans/step4_status.md](plans/step4_status.md) |
+| Board | `bitap_host.py` on the KV260 | the same checks as XSI on corner, rand10k and rand100k: every result word, untouched memory, one response per batch; pairs/s | **PASS**, all three sets (12-20); the pipe-cleaner and the bring-up overlay pass too | [eval/board_results.md](eval/board_results.md), [board/README.md](board/README.md) |
 
 Before the Vitis runs, the task network was also checked with g++ against a threaded model of
 `hls::task` whose FIFOs block at their declared depth ([hls/host_sim/](hls/host_sim/)), with three
@@ -226,8 +263,9 @@ injected bugs (wrong tie-break, a dropped response, a mis-dealt pair), each caug
 - Addresses in commands are 32-bit word offsets; the host flushes its caches around each batch
   ([board/bitap_host.py](board/bitap_host.py)).
 - `start` is the leftmost start of a best match, as in edlib's infix mode; `dist` saturates at K+1.
-- Throughput numbers come from XSI with Waveflow's memory model, not the KV260's DDR; board pairs/s
-  are pending.
+- The cycles-per-pair targets are judged in XSI, with Waveflow's memory model. On the KV260 the
+  kernel takes the same cycles per pair, at a PL clock that appears to be 66.7 MHz (section 3,
+  "On the board").
 - Out-of-context runs put 0 ns delays on every port. The small negative hold slack from input ports
   (−0.130 ns) is an artifact of those constraints, not of the design ([eval/lane_ooc.md](eval/lane_ooc.md)).
 - HLS resource estimates overstate LUTs (103,710 estimated against 29,587 after implementation for
@@ -238,7 +276,7 @@ injected bugs (wrong tie-break, a dropped response, a mis-dealt pair), each caug
 | Item | Why it matters | Next step | Owner |
 |---|---|---|---|
 | n = 64 throughput: 17.1 cycles per pair, target 16 | the one FAIL in Targets | the lanes reach n/4 exactly at n = 128, so the extra cycle is likely in the read mover's bursts; check the XSI waveform at the record boundaries, then widen the read bus to 64 bits or lengthen bursts | Siddh |
-| Board runs | correctness and pairs/s on hardware, A53 baseline | the overlay is built from `rtl_L4` and passes the simulated board ([eval/board_impl.md](eval/board_impl.md)); copy it to the KV260 and run `bitap_host.py` and `eval/baseline/bitap_baseline.py` there ([board/README.md](board/README.md) §6) | Srijan |
+| The board's PL clock | the board ran at about 66.7 MHz (inferred), so its pairs/s are two thirds of what the design does at its 100 MHz timing | on the board, read `Clocks.fclk0_mhz` after loading the overlay; set it to 100 and rerun the perf sets ([board/README.md](board/README.md) §6) | Srijan (needs the board) |
 | Step Sequencer path caps both kernels at ~130 MHz | limits clock headroom | register the `base[i]` select before the token FIFO | open |
 | Fresh-clone check and `v1.0` tag | the submission must rebuild from the README alone | rerun README section 7 from a fresh clone (needs `pytest` and `edlib` in the Python environment), then tag | both, Mon 12/21 |
 
@@ -252,3 +290,4 @@ injected bugs (wrong tie-break, a dropped response, a mis-dealt pair), each caug
 | 12-19 | RTL lane swapped into all four lanes; four-lane synthesis needed one blackbox copy per lane; XSI passed, same cycles per pair; both kernels implemented out of context at 100 MHz |
 | 12-20 | Lane comparison script, plots and this page; HLS lane alone at 10, 5 and 4 ns; x86 baseline |
 | 12-20 | Committed evidence for the RTL-lane kernel; latency per batch and the stage time budget; resource budget set at 75% of the K26; KV260 overlay built from `rtl_L4` (WNS +3.727 ns, 26,899 LUTs), passes the simulated board |
+| 12-20 | On the KV260: the pipe-cleaner, the bring-up overlay and the RTL-lane kernel pass (corner, rand10k, rand100k); 3.90 M and 2.08 M pairs/s, XSI's cycles per pair at an apparent 66.7 MHz PL clock; A53 baseline: the kernel is 12× to 37× faster |
